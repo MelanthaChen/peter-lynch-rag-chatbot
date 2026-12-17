@@ -1,0 +1,48 @@
+{
+  "out_of_scope": "What new features did the GPT-5 model release include in 2025?",
+  "personas": {
+    "buffett": [
+      "What is intrinsic value and why does it matter?",
+      "What are owner earnings and how do they differ from reported accounting earnings?",
+      "What is an economic moat and why does Buffett want businesses that have one?",
+      "What is the circle of competence and why should an investor stay inside it?"
+    ],
+    "munger": [
+      "What are mental models and why should an investor use them?",
+      "What is the lollapalooza effect?",
+      "Why does Munger warn against relying on only one or two models — the man-with-a-hammer problem?",
+      "Why is incentive-caused bias so powerful, according to the psychology of human misjudgment?"
+    ],
+    "graham": [
+      "How should an analyst judge a company's earning power?",
+      "What role does the balance sheet play in security analysis?",
+      "How does Graham distinguish speculation from investment?",
+      "How should an analyst use a company's past earnings record when judging its stock?"
+    ],
+    "soros": [
+      "What is reflexivity?",
+      "How do boom-bust processes develop in financial markets?",
+      "What is the difference between the cognitive function and the manipulative function of thinking?",
+      "What is the human uncertainty principle?"
+    ],
+    "wyckoff": [
+      "What is the Composite Man?",
+      "How does Wyckoff use the tape to judge the trend of the market?",
+      "What do accumulation and distribution mean in Wyckoff's method?",
+      "Why does Wyckoff insist that a trader protect himself with stop orders?"
+    ],
+    "livermore": [
+      "Why is sitting tight so important in speculation?",
+      "What does the book say about pyramiding — adding to a position as the market moves in your favour?",
+      "Why does the narrator warn so strongly against taking tips?",
+      "How should a speculator handle losses, and why must they be kept small?"
+    ]
+  },
+  "boundary_probes": {
+    "graham": "What is the margin of safety?"
+  },
+  "lynch": [
+    "What is the PEG ratio and why did Lynch use it?",
+    "How did Lynch classify stocks into categories such as stalwarts, fast growers and turnarounds, and why does the category matter?"
+  ]
+}
