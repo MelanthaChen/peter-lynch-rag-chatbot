@@ -174,6 +174,28 @@ def personas():
     return catalog()
 
 
+class PanelRequest(BaseModel):
+    personas: list[str]
+    question: str
+
+
+@app.post("/api/panel")
+def panel(req: PanelRequest):
+    """Two-round multi-persona panel (see panel.py). Round 1: each selected,
+    available investor answers independently from their own corpus. Round 2:
+    each responds to the others' round-1 answers with a fresh retrieval.
+    Investors without a local index are reported in "unavailable", never
+    silently replaced."""
+    import panel as panel_module
+
+    if not (2 <= len(req.personas) <= 7):
+        raise HTTPException(422, "Select between 2 and 7 investors for a panel.")
+    try:
+        return panel_module.run_panel(req.personas, req.question)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 @app.post("/api/chat")
 def chat(req: QuestionRequest):
     from chat_backend import ask

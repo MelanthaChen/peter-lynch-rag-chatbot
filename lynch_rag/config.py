@@ -27,7 +27,10 @@ MIN_DENSE_SCORE = 0.22
 # "flan"      -> force local FLAN-T5 (falls back to extractive)
 # "extractive"-> always compose from retrieved answers (no model download)
 GENERATOR_MODE = "auto"
-GROQ_MODEL = "llama-3.3-70b-versatile"
+# The connected Groq account's catalog has no llama-3.3-70b-versatile;
+# gpt-oss-120b is the verified default there. Override with the GROQ_MODEL
+# environment variable -- no code edit needed.
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 FLAN_MODEL = "google/flan-t5-base"
 FLAN_MAX_NEW_TOKENS = 220
 

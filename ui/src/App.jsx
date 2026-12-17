@@ -5,6 +5,7 @@ import Navbar from "./components/Navbar";
 import ChatBubble from "./components/ChatBubble";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
+import PanelPage from "./pages/PanelPage";
 import DashboardPage from "./pages/DashboardPage";
 import LongShortPage from "./pages/LongShortPage";
 
@@ -28,6 +29,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/chat" element={<ChatPage />} />
+            <Route path="/panel" element={<Layout><PanelPage /></Layout>} />
             <Route path="/" element={<Layout><HomePage /></Layout>} />
             <Route path="/dashboard" element={<Layout><DashboardPage /></Layout>} />
             <Route path="/long-short" element={<Layout><LongShortPage /></Layout>} />

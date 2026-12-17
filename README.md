@@ -69,6 +69,23 @@ run. In this build:
   positions use separately built private indexes; unavailable investors do
   not answer in someone else's voice. The UI keeps histories separate and
   links passage citations to their sources.
+- **Panel discussion mode (Phase B):** `POST /api/panel` convenes 2–7
+  investors on one question in a fixed two-round exchange, orchestrated by
+  `panel.py`. Round 1: each selected, available investor answers
+  independently through the same single-persona routing, grounded only in
+  their own corpus. Round 2: each panelist sees the others' round-1
+  answers (speaker-labeled, extractively truncated) and responds —
+  agree, disagree, or add — from a *fresh* retrieval over their own
+  corpus (original question + up to 3 key terms from the others'
+  answers). The response is a structured transcript
+  (`turns: [{persona, name, round, answer, sources, generator}]`) plus an
+  `unavailable` list: investors without a local index are reported, never
+  silently substituted. If only one selected investor is available,
+  round 2 becomes a solo second look (the lone panelist stress-tests its
+  own answer). The UI has a Panel view (`/panel`) with a multi-select
+  picker driven by the same catalog and a round-separated discussion
+  thread. Panel turns reuse the existing generation chains and serving
+  rules — no new keys or services.
 
 Verified 2026-12-17: backend boots, `GET /api/health` ok,
 `POST /api/chat` answers from the local pipeline (generator
@@ -80,7 +97,8 @@ Verified 2026-12-17: backend boots, `GET /api/health` ok,
 ```
 ui/  (React + Vite)                server.py  (FastAPI, :8000)
   ChatPage  ── /api/chat ────────►   chat_backend.py
-  Dashboard ── /api/stocks/* ────►     ├─ local (default): lynch_rag/
+  PanelPage ── /api/panel ───────►   panel.py (2-round orchestration over
+  Dashboard ── /api/stocks/* ────►     the same chat_backend/persona_backend)
   LongShort ── /api/stocks/           │    retriever.py + rag_chain.py
              clusters                 │    (FAISS+BM25+rerank, FLAN-T5)
                                       └─ anthropic (flag): rag_chain.py
@@ -120,8 +138,12 @@ cd ui && npm ci && npm run dev     # http://localhost:5173
 ```
 
 Environment variables: `CHAT_BACKEND` (`local` default | `anthropic`),
-`GROQ_API_KEY` (optional; upgrades local generation to Llama 3.3-70B),
-`ANTHROPIC_API_KEY` (only for `CHAT_BACKEND=anthropic`).
+`GROQ_API_KEY` (optional; upgrades local generation), `GROQ_MODEL`
+(optional; Groq model name, default `openai/gpt-oss-120b` — the model
+verified on the connected Groq account, whose catalog does not include
+`llama-3.3-70b-versatile`), `PERSONA_GROQ_MODEL` (persona-specific
+override of the same), `ANTHROPIC_API_KEY` (only for
+`CHAT_BACKEND=anthropic`).
 
 ## Run the standalone lynch_rag app
 
@@ -135,6 +157,14 @@ python evaluate.py                      # Recall@5 benchmark
 
 - Local chat is **single-turn** (the adapter accepts `history` but the
   `lynch_rag` pipeline grounds each answer in a fresh retrieval).
+- Panel mode is **sequential and fixed at two rounds**: each turn is a
+  full retrieval + generation call, so a 3-investor panel on local
+  FLAN-T5 takes ~1.5–2 minutes (measured 95 s for Lynch + Wyckoff +
+  Livermore on this VM). Round 2 responds to round 1 only. Voice
+  separation between panelists is limited with local FLAN-T5 /
+  extractive persona answers; a Groq key (`GROQ_API_KEY`, model
+  `openai/gpt-oss-120b` by default) is what makes the discussion read
+  like distinct investors.
 - Dashboard/clustering data is live Yahoo data via `yahooquery`; if Yahoo
   is unreachable those endpoints return an error rather than stale data
   (the standalone Streamlit dashboard caches its last fetch instead).
@@ -149,7 +179,10 @@ python evaluate.py                      # Recall@5 benchmark
   and UI selector implemented. Enable and evaluate each source collection
   only after its permissions are reviewed; the implementation does not
   grant any rights in the original corpus.
-- **Panel discussion mode** — several personas answer the same question
-  and respond to each other, with the UI showing the exchange.
+- **Panel discussion mode** — implemented (`panel.py`, `POST /api/panel`,
+  `/panel` UI): two fixed rounds, partial-availability aware, solo
+  fallback for a single available panelist. Remaining polish: streaming
+  or per-turn progress instead of one long request, and per-persona
+  threshold calibration for round-2 retrieval.
 - Merge the team's integrated build and this personal build into one
   canonical repo.

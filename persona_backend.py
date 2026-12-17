@@ -210,7 +210,7 @@ def generate(pid,question,docs):
             if gen=="groq":
                 from groq import Groq
                 answer=Groq(timeout=12,max_retries=0).chat.completions.create(
-                    model=os.environ.get("PERSONA_GROQ_MODEL","llama-3.3-70b-versatile"),
+                    model=os.environ.get("PERSONA_GROQ_MODEL") or os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b",
                     messages=[{"role":"user","content":prompt}],temperature=0.1,max_tokens=170).choices[0].message.content.strip()
             else:
                 tok,model=local_generator()
