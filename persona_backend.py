@@ -148,10 +148,11 @@ def candidates(pid, question):
     # now measured across the fused top-20 candidate pool — the question is
     # answerable when the retrieved pool jointly covers >=60% of its
     # content terms (the original 60% constant, relocated from one passage
-    # to the pool). On the calibration set every in-scope question reached
-    # >=0.60 pool coverage and every out-of-scope question stayed <=0.571,
-    # so the gate still fails closed. Each cited passage must additionally
-    # share at least one content term with the question.
+    # to the pool). On the five smaller corpora every in-scope question
+    # reached >=0.60 pool coverage and every out-of-scope one stayed
+    # <=0.571; on the large Buffett corpus coverage saturates, so a dense
+    # relevance floor is paired with it below. Each cited passage must
+    # additionally share at least one content term with the question.
     chosen = []
     threshold = m.get("min_dense_score")
     if threshold is not None and (type(threshold) not in (float,int) or not -1 <= threshold <= 1):
@@ -163,6 +164,18 @@ def candidates(pid, question):
     for i in ranked_ids[:20]:
         covered |= terms.intersection(tokens(docs[i]["answer"]))
     if len(covered) < math.ceil(0.6*len(terms)):
+        return chosen
+    # Second calibrated factor (added when the Buffett corpus was measured:
+    # on 3,774 passages the pool-coverage test saturates — the out-of-scope
+    # GPT-5 question reached 0.857 coverage because words like "new",
+    # "model" and "include" occur somewhere in 48 years of letters). The
+    # dense ranking must also clear a relevance floor: on the full expanded
+    # calibration set the best dense similarity was >=0.338 for every
+    # in-scope question and <=0.265 for every out-of-scope one, so the
+    # floor sits at 0.30, between the two groups. This is a global
+    # constant; the per-persona metadata threshold below can still
+    # tighten it per corpus.
+    if not sims or max(sims.values()) < 0.30:
         return chosen
     for i in ranked_ids:
         matches = len(terms.intersection(tokens(docs[i]["answer"])))
