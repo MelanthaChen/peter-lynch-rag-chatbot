@@ -26,6 +26,7 @@ export const health = () => request("/api/health");
 export const fetchPersonas = (signal) => request("/api/personas", { signal });
 export const sendMessage = (question, history = [], persona = "lynch") =>
   post("/api/chat", { question, history, persona });
+export const runPanel = (personas, question) => post("/api/panel", { personas, question });
 export const fetchDefaultStocks = () => request("/api/stocks/default");
 export const fetchGlossary = () => request("/api/stocks/glossary");
 export const fetchDashboard = (tickers, refresh = false) => post("/api/stocks/dashboard", { tickers, refresh });

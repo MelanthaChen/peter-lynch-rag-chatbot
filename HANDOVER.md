@@ -110,6 +110,8 @@ cd ui && npm ci && npm run dev
 3. 声音区分：靠每人的 persona 提示词 + 各自语料；本地 FLAN-T5 区分不出声音，**这一步之前先注册 Groq 免费 key** 并验证 Llama 3.3-70B 的分角色效果。
 4. 前端：多选 UI + 按发言人分气泡/头像的讨论视图。
 
+> **阶段 B 状态（2026-12-17，panel-mode 分支）：已实现。** 后端 `panel.py` + `POST /api/panel`（固定 2 轮；第 1 轮各自独立作答，第 2 轮每人看其他人的第 1 轮答案——发言人标注、抽取式截断——再用"原问题 + 对方答案中至多 3 个关键词"做本语料的新检索后回应；只对第 1 轮回应，不无限聊）；前端 `/panel` 多选页（可用性来自 /api/personas，未建索引者禁用并在结果中列入 unavailable，绝不串话）；只剩 1 人可用时第 2 轮改为对自己答案的压力测试。测试：后端新增 17 个用例（编排顺序、归属、上下文内容、不可用处理、合成索引集成），全套 36 个通过；UI 新增 6 个用例、全套 11 个通过，`npm run build` 通过。实测（真实索引 lynch+wyckoff+livermore 问 "What makes a stock worth buying?"）：6 个 turn 齐全、无 unavailable、总耗时约 95 秒（VM 上 FLAN 两次生成占大头）；Wyckoff/Livermore 第 2 轮因 persona_backend 已知的词法门过严误杀而弃权（已诊断、未在本分支修）。Groq 默认模型已改为该账号实际可用的 `openai/gpt-oss-120b`（可用 `GROQ_MODEL` 环境变量覆盖；该账号目录里没有 llama-3.3-70b）。声音区分仍取决于 Groq key 是否配置，未配置时为本地 FLAN/抽取式效果。
+
 **阶段 C — 收尾**
 - 把 Lynch 也迁到同一套 persona 配置结构（现在他是特殊路径），七人统一。
 - 每次加新东西同步更新 README 的路线图状态；语料增删同步 MANIFEST。

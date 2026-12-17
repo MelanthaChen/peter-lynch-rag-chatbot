@@ -1,11 +1,12 @@
 import { NavLink } from "react-router-dom";
-import { Home, MessageSquare, Table2, ScatterChart, Sun, Moon } from "lucide-react";
+import { Home, MessageSquare, Users, Table2, ScatterChart, Sun, Moon } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import Logo from "./Logo";
 
 export const NAV_LINKS = [
   { to: "/", label: "Home", icon: Home },
   { to: "/chat", label: "Ask Lynch", icon: MessageSquare },
+  { to: "/panel", label: "Investor Panel", icon: Users },
   { to: "/dashboard", label: "Ratio Dashboard", icon: Table2 },
   { to: "/long-short", label: "Long / Short", icon: ScatterChart },
 ];

@@ -1,7 +1,7 @@
 """Lynch-persona answering over the hybrid retriever.
 
 Generator chain (config.GENERATOR_MODE, default "auto"):
-  1. Groq Llama 3.3-70B   — only if env GROQ_API_KEY is set
+  1. Groq (config.GROQ_MODEL; default openai/gpt-oss-120b, GROQ_MODEL env override) — only if env GROQ_API_KEY is set
   2. Local FLAN-T5-base   — via transformers, if it loads
   3. Extractive fallback  — composes the answer from retrieved answers
 
