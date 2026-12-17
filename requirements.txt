@@ -20,3 +20,5 @@ yahooquery
 yahoo_fin
 requests_html        # needed by yahoo_fin
 lxml_html_clean      # needed by requests_html with lxml >= 5.2
+# Groq generation path (rag_chain / persona_backend import it lazily when GROQ_API_KEY is set)
+groq
