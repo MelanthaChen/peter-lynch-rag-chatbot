@@ -1,0 +1,22 @@
+fastapi
+uvicorn
+python-dotenv
+langchain
+langchain-community
+langchain-huggingface
+langchain-core
+faiss-cpu
+sentence-transformers
+rank_bm25
+anthropic
+streamlit
+# stock data + K-means clustering (cluster_strategy.py, stock_analysis.py)
+numpy
+pandas
+scikit-learn
+matplotlib
+yahooquery
+# optional: live Dow list only (a fallback list is built into config.FALLBACK_DOW)
+yahoo_fin
+requests_html        # needed by yahoo_fin
+lxml_html_clean      # needed by requests_html with lxml >= 5.2

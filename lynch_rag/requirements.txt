@@ -1,0 +1,14 @@
+# Team Lynch RAG pipeline — install into the project venv:
+#   python3.12 -m venv venv && source venv/bin/activate
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements.txt
+faiss-cpu>=1.8
+sentence-transformers>=3.0
+rank_bm25>=0.2.2
+pandas>=2.0
+streamlit>=1.37
+transformers>=4.44
+groq>=0.11        # only used when GROQ_API_KEY is set
+yahooquery>=2.3   # ratio dashboard: same financial_data call as the notebook
+altair>=5         # ratio dashboard PEG chart (already a streamlit dependency)
+websockets>=12,<18  # keep streamlit working (pyppeteer via yahoo_fin wants <11; we do not install yahoo_fin)

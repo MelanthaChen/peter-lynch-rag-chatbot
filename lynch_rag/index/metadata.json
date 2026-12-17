@@ -1,0 +1,17 @@
+{
+  "total_docs": 1052,
+  "per_label": {
+    "Psychology": 1000,
+    "Financial Ratios": 52
+  },
+  "per_file": {
+    "Peter Lynch Data - Psychology.csv": 1000,
+    "Ratio_Interpretation_QA_DRAFT.csv": 52
+  },
+  "dropped_short_or_empty": 0,
+  "dropped_dupes": 0,
+  "embedding_model": "sentence-transformers/paraphrase-MiniLM-L6-v2",
+  "embedding_dim": 384,
+  "built_at": "2026-12-06 23:12:37",
+  "build_seconds": 119.9
+}

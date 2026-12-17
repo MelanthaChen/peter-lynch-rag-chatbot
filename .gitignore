@@ -1,0 +1,12 @@
+venv/
+.env
+__pycache__/
+vectorstore/
+node_modules/
+dist/
+
+# Third-party investor sources and derived persona indexes stay outside Git.
+/corpus_sources/*
+!/corpus_sources/MANIFEST.md
+/personas/*/index/
+/persona_indexes/
