@@ -261,9 +261,15 @@ def generate(pid,question,docs):
         try:
             if gen=="groq":
                 from groq import Groq
-                answer=Groq(timeout=12,max_retries=0).chat.completions.create(
+                # max_tokens must leave room for a reasoning model's
+                # reasoning tokens before content: at the old 170 cap,
+                # gpt-oss-120b regularly returned empty or mid-sentence
+                # answers, which then failed citation validation and
+                # silently degraded to the extractive fallback (measured
+                # in the 2026-12-17 final acceptance run).
+                answer=Groq(timeout=30,max_retries=0).chat.completions.create(
                     model=os.environ.get("PERSONA_GROQ_MODEL") or os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b",
-                    messages=[{"role":"user","content":prompt}],temperature=0.1,max_tokens=170).choices[0].message.content.strip()
+                    messages=[{"role":"user","content":prompt}],temperature=0.1,max_tokens=1024).choices[0].message.content.strip()
             else:
                 tok,model=local_generator()
                 encoding=tok(prompt,return_tensors="pt",truncation=True,max_length=512)
