@@ -22,11 +22,8 @@ rag_chain.ask -- {"answer": str, "sources": [{"content", "source", "page"}]}
 is single-turn (history is accepted and ignored): lynch_rag's pipeline
 grounds each answer in a fresh retrieval.
 
-Persona seam: ask() also accepts persona="lynch". Only the Lynch persona
-exists today; any other persona raises RuntimeError (the /api/chat handler
-turns that into a 503) instead of silently answering as Lynch. A future
-persona (e.g. "buffett") plugs in by adding its own corpus + pipeline
-behind that parameter -- see "Roadmap" in README.md.
+The default persona is Lynch. Other names are routed to isolated private indexes
+by persona_backend; unknown identifiers never fall back to Lynch.
 """
 
 import importlib
@@ -125,16 +122,14 @@ def _ask_local(question, history=None):
 def ask(question, history=None, persona="lynch"):
     """Answer a chat question with the selected backend (see module docstring).
 
-    persona is the multi-persona seam: only "lynch" is implemented. Any
-    other persona raises RuntimeError rather than answering in the wrong
-    voice.
+    New passage personas use an independent registry and private indexes.
     """
-    persona = (persona or "lynch").strip().lower()
+    from persona_backend import ask as persona_ask, UnknownPersona
+    if not isinstance(persona, str) or not persona.strip():
+        raise UnknownPersona("Unknown persona.")
+    persona = persona.strip().lower()
     if persona != "lynch":
-        raise RuntimeError(
-            f"Persona '{persona}' is not available yet -- only 'lynch' is "
-            "implemented (multi-persona support is planned; see README)."
-        )
+        return persona_ask(persona, question)
     if BACKEND == "anthropic":
         from rag_chain import ask as _anthropic_ask
 

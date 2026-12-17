@@ -1,0 +1,3 @@
+# Compatibility pair exercised with the original paraphrase-MiniLM-L6-v2 checkpoint.
+sentence-transformers==5.2.2
+transformers==4.57.6

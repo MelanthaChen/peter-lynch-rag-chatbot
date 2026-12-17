@@ -3,8 +3,8 @@
 An integrated Peter Lynch investment app with three parts in one UI:
 
 1. **Chatbot** — answers questions in Lynch's framework, grounded in a Q&A
-   corpus about his investing psychology and rules (RAG, no hallucinated
-   answers: a confidence gate refuses questions the corpus doesn't cover).
+   corpus about his investing psychology and rules. The app also supports
+   separate, locally indexed research personas; see [Phase A](PERSONA_INGEST.md).
 2. **Ratio dashboard** — the assignment notebook's `fin_data_df`: key
    financial ratios for the Dow 30 (or any ticker list), fetched live from
    Yahoo Finance, with plain-English ratio definitions and Lynch-style
@@ -63,10 +63,12 @@ run. In this build:
   `ANTHROPIC_API_KEY` and a root vectorstore built with `ingest.py`).
 - `/api/stock/lynch-take` and `/api/stock/lynch-analysis` go through the
   same adapter, so the whole app is key-free by default.
-- **Persona seam:** `POST /api/chat` accepts an optional `"persona"`
-  field (default `"lynch"`; the existing frontend never sends it, so its
-  contract is unchanged). Unknown personas return HTTP 503 with an
-  explanation instead of answering in the wrong voice.
+- **Investor selector:** `GET /api/personas` lists the investor catalog and
+  local index readiness. `POST /api/chat` accepts an optional `persona` and
+  continues to default to Lynch only when it is omitted. The other six
+  positions use separately built private indexes; unavailable investors do
+  not answer in someone else's voice. The UI keeps histories separate and
+  links passage citations to their sources.
 
 Verified 2026-12-17: backend boots, `GET /api/health` ok,
 `POST /api/chat` answers from the local pipeline (generator
@@ -101,12 +103,13 @@ Backend (Python 3.12):
 ```bash
 python3.12 -m venv venv && source venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements.txt -r lynch_rag/requirements.txt
+pip install -c requirements-phase-a-constraints.txt -r requirements.txt -r lynch_rag/requirements.txt
 uvicorn server:app --port 8000
 ```
 
 First run downloads/loads the embedding, reranker and FLAN-T5 models
-(~1–2 min); the first chat answer loads FLAN-T5, later answers are faster.
+(~1–2 min); the first Lynch chat answer loads FLAN-T5. New investor
+personas default to source excerpts; optional synthesis is not necessary for retrieval.
 If Hugging Face is unreachable, `HF_ENDPOINT=https://hf-mirror.com` works.
 
 Frontend:
@@ -142,9 +145,10 @@ python evaluate.py                      # Recall@5 benchmark
 
 ## Roadmap
 
-- **Multi-persona chat** — add a Warren Buffett persona next (its own
-  corpus + index behind the existing `persona` parameter in
-  `chat_backend.ask()` and `POST /api/chat`), then more investors.
+- **Multi-persona chat (Phase A)** — index builder, isolated persona routing
+  and UI selector implemented. Enable and evaluate each source collection
+  only after its permissions are reviewed; the implementation does not
+  grant any rights in the original corpus.
 - **Panel discussion mode** — several personas answer the same question
   and respond to each other, with the UI showing the exchange.
 - Merge the team's integrated build and this personal build into one

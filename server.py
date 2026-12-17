@@ -38,9 +38,7 @@ class ChatMessage(BaseModel):
 class QuestionRequest(BaseModel):
     question: str
     history: list[ChatMessage] = []
-    # Multi-persona seam: optional, defaults to "lynch" (the only persona
-    # implemented). The existing frontend never sends it, so its contract
-    # is unchanged; future persona UIs can post e.g. "buffett".
+    # Omission, not a blank or unknown id, selects the legacy Lynch route.
     persona: str = "lynch"
 
 
@@ -170,14 +168,25 @@ def clusters(req: ClusterRequest):
     return result
 
 
+@app.get("/api/personas")
+def personas():
+    from persona_backend import catalog
+    return catalog()
+
+
 @app.post("/api/chat")
 def chat(req: QuestionRequest):
     from chat_backend import ask
+    from persona_backend import UnknownPersona
 
     history = [m.model_dump() for m in req.history]
     try:
         return ask(req.question, history, persona=req.persona)
-    except RuntimeError as e:          # e.g. API key missing, unknown persona
+    except UnknownPersona as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except RuntimeError as e:          # known persona unavailable, including missing local index
         raise HTTPException(503, str(e))
 
 

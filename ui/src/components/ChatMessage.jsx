@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, User, BookOpen, Database } from "lucide-react";
 import Logo from "./Logo";
+import { sourceLink } from "../utils/personaChat";
 import { formatValue } from "../utils/format";
 
 // Renders **bold**, line breaks and [n] citation markers in an answer.
@@ -120,7 +121,7 @@ export default function ChatMessage({ message, compact = false }) {
               onClick={() => setOpen((o) => !o)}
               className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
             >
-              <BookOpen size={12} /> {qaSources.length} sources from the Lynch dataset
+              <BookOpen size={12} /> {qaSources.length} {qaSources.length === 1 ? "source" : "sources"} used
               <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} />
             </button>
             {open && (
@@ -138,9 +139,13 @@ export default function ChatMessage({ message, compact = false }) {
                       <span className="rounded bg-slate-100 px-1.5 font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                         {i + 1}
                       </span>
-                      <span className="text-slate-400">{s.source.replace(/^qa_/, "").replace(/_/g, " ")}</span>
+                      <span className="text-slate-400">{String(s.source || s.label || "Source").replace(/^qa_/, "").replace(/_/g, " ")}</span>
                     </div>
                     <p className="whitespace-pre-line text-slate-600 dark:text-slate-300">{s.content}</p>
+                    {sourceLink(s.source_url || s.url) && (
+                      <a className="mt-1 inline-block underline" target="_blank" rel="noopener noreferrer"
+                         href={sourceLink(s.source_url || s.url)}>Open original source ↗</a>
+                    )}
                   </div>
                 ))}
               </div>
