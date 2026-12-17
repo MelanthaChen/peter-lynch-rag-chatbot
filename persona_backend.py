@@ -168,14 +168,16 @@ def candidates(pid, question):
     # Second calibrated factor (added when the Buffett corpus was measured:
     # on 3,774 passages the pool-coverage test saturates — the out-of-scope
     # GPT-5 question reached 0.857 coverage because words like "new",
-    # "model" and "include" occur somewhere in 48 years of letters). The
-    # dense ranking must also clear a relevance floor: on the full expanded
-    # calibration set the best dense similarity was >=0.338 for every
-    # in-scope question and <=0.265 for every out-of-scope one, so the
-    # floor sits at 0.30, between the two groups. This is a global
-    # constant; the per-persona metadata threshold below can still
-    # tighten it per corpus.
-    if not sims or max(sims.values()) < 0.30:
+    # "model" and "include" occur somewhere in 48 years of letters). When
+    # the index metadata carries a per-persona min_dense_score, the fused
+    # ranking's top candidate must also clear it (the per-chunk filter in
+    # the loop below already applies the same floor to cited passages).
+    # Calibration on the expanded set: the top candidate's dense score was
+    # >=0.338 for every in-scope question and <=0.265 for every
+    # out-of-scope one; the real indexes ship min_dense_score=0.30 in
+    # their metadata (see CALIBRATION.md beside the indexes). Synthetic
+    # test indexes set no threshold, so this check is inert there.
+    if threshold is not None and ranked_ids and sims.get(ranked_ids[0], -2) < threshold:
         return chosen
     for i in ranked_ids:
         matches = len(terms.intersection(tokens(docs[i]["answer"])))
