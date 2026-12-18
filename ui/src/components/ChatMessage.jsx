@@ -17,7 +17,7 @@ function RichText({ text, onCite }) {
             <button
               key={i}
               onClick={() => onCite(Number(m[1]))}
-              className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-white/15 px-1 align-super text-[10px] font-semibold text-neutral-100 hover:bg-white/25"
+              className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-emerald-100 px-1 align-super text-[10px] font-semibold text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
             >
               {m[1]}
             </button>
@@ -39,7 +39,7 @@ const STOCK_FIELDS = [
 
 function StockCard({ s }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/15 dark:bg-[#1b1b1e]">
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
       <div className="mb-2 flex items-baseline justify-between">
         <span className="font-semibold text-slate-900 dark:text-slate-100">{s.ticker}</span>
         <span className="text-xs text-slate-500">{formatValue("currentPrice", s.currentPrice)}</span>
@@ -66,10 +66,10 @@ export default function ChatMessage({ message, compact = false }) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end gap-3 animate-fade-in">
-        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-white px-4 py-2.5 text-sm text-neutral-900">
+        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-emerald-600 px-4 py-2.5 text-sm text-white">
           {message.content}
         </div>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-slate-600 dark:bg-[#26262b] dark:text-slate-300">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
           <User size={16} />
         </div>
       </div>
@@ -93,7 +93,7 @@ export default function ChatMessage({ message, compact = false }) {
           className={`space-y-1 rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed ${
             message.error
               ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
-              : "bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 dark:bg-[#1b1b1e] dark:text-slate-200 dark:ring-white/10"
+              : "bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800/70 dark:text-slate-200 dark:ring-slate-700"
           }`}
         >
           <RichText text={message.content} onCite={cite} />
@@ -132,11 +132,11 @@ export default function ChatMessage({ message, compact = false }) {
                     className={`rounded-lg border px-3 py-2 text-xs transition-colors ${
                       highlight === i + 1
                         ? "border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
-                        : "border-slate-200 bg-white dark:border-white/15 dark:bg-[#17171a]"
+                        : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800/40"
                     }`}
                   >
                     <div className="mb-1 flex items-center gap-2">
-                      <span className="rounded bg-slate-100 px-1.5 font-semibold text-slate-600 dark:bg-[#26262b] dark:text-slate-300">
+                      <span className="rounded bg-slate-100 px-1.5 font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                         {i + 1}
                       </span>
                       <span className="text-slate-400">{String(s.source || s.label || "Source").replace(/^qa_/, "").replace(/_/g, " ")}</span>

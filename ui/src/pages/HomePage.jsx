@@ -1,190 +1,156 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Plus, Check, X } from "lucide-react";
-import Avatar from "../components/Avatar";
-import { fetchPersonas } from "../services/api";
-import { readRoster } from "../utils/personaChat";
-import {
-  CATEGORIES, TRAY_KEY, buildCards, filterByCategory, toggleTray,
-  groupChatEnabled, groupChatPath, readTray, writeTray, pruneTray,
-} from "../utils/experts";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { MessageSquare, Table2, ScatterChart, ArrowRight } from "lucide-react";
+import { Card } from "../components/Card";
+import { usePortfolio } from "../context/PortfolioContext";
+import { fetchDashboard } from "../services/api";
+import { useRotate } from "../hooks/useMotion";
+import Reveal from "../components/home/Reveal";
+import StatCounter from "../components/home/StatCounter";
+import LiveTape from "../components/home/LiveTape";
+import CheapestGrowth from "../components/home/CheapestGrowth";
+import CategoryExplorer from "../components/home/CategoryExplorer";
+import PegPlayground from "../components/home/PegPlayground";
 
-// Experts directory: pick an investor for a 1:1 chat, or build a selection
-// tray and hand it to /group-chat. Roster and availability come from
-// GET /api/personas; the tray persists in localStorage across visits.
-export default function HomePage() {
-  const navigate = useNavigate();
-  const [roster, setRoster] = useState(null); // null = still loading
-  const [rosterError, setRosterError] = useState(false);
-  const [category, setCategory] = useState("All");
-  const [tray, setTray] = useState(() => {
-    try {
-      return readTray(localStorage.getItem(TRAY_KEY));
-    } catch {
-      return [];
-    }
-  });
+const QUOTES = [
+  "Know what you own, and know why you own it.",
+  "Behind every stock is a company. Find out what it's doing.",
+  "The person that turns over the most rocks wins the game.",
+  "Go for a business that any idiot can run.",
+];
 
-  useEffect(() => {
-    const ctl = new AbortController();
-    fetchPersonas(ctl.signal)
-      .then(readRoster)
-      .then((rows) => {
-        if (ctl.signal.aborted) return;
-        setRoster(rows);
-        setTray((t) => pruneTray(t, rows));
-      })
-      .catch(() => {
-        if (!ctl.signal.aborted) {
-          setRoster([]);
-          setRosterError(true);
-        }
-      });
-    return () => ctl.abort();
-  }, []);
+const FEATURES = [
+  { to: "/chat", icon: MessageSquare, title: "Ask Lynch", text: "Chat with his ideas, with cited sources." },
+  { to: "/dashboard", icon: Table2, title: "Ratio Dashboard", text: "Live P/E, PEG, growth and debt." },
+  { to: "/long-short", icon: ScatterChart, title: "Long / Short", text: "K-means value-quality screen." },
+];
+
+/** Live ratios for the selected stocks, shared by the tape, the top-3 and the category explorer. */
+function useLiveRecords(tickers, listLoaded) {
+  const [state, setState] = useState({ status: "loading", records: [] });
+  const key = tickers.join(",");
 
   useEffect(() => {
-    try {
-      localStorage.setItem(TRAY_KEY, writeTray(tray));
-    } catch {
-      /* storage unavailable; the tray still works for this visit */
-    }
-  }, [tray]);
+    if (!key) return;
+    let alive = true;
+    setState((s) => ({ ...s, status: "loading" }));
+    fetchDashboard(key.split(","))
+      .then(({ records }) => alive && setState({ status: "ready", records }))
+      .catch(() => alive && setState({ status: "error", records: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [key]);
 
-  const cards = useMemo(() => buildCards(roster || []), [roster]);
-  const visible = useMemo(() => filterByCategory(cards, category), [cards, category]);
-  const byId = useMemo(() => Object.fromEntries(cards.map((c) => [c.id, c])), [cards]);
-  const canGroup = groupChatEnabled(tray);
-  const toggle = (id) => setTray((t) => toggleTray(t, id));
+  // An empty selection (after the defaults loaded) means nothing to show, not "still loading".
+  return !key && listLoaded ? { status: "ready", records: [] } : state;
+}
+
+function Hero({ count }) {
+  const [q] = useRotate(QUOTES.length, 6000);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-10">
-      {/* Selected-investor tray */}
-      <div className="flex min-h-[76px] items-start justify-center">
-        {tray.length === 0 ? (
-          <p className="pt-6 text-center text-sm text-neutral-500">
-            Add investors with the + on their card to start a group chat.
+    <section className="relative min-h-[460px] overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-800 via-emerald-900 to-emerald-950 text-white shadow-lg">
+      <div className="absolute -left-24 -top-24 h-80 w-80 animate-float rounded-full bg-emerald-400/20 blur-3xl" />
+      <div className="absolute -bottom-32 left-1/3 h-72 w-72 animate-float rounded-full bg-amber-300/10 blur-3xl [animation-delay:-3s]" />
+
+      {/* Photo (public/peter-lynch.jpg) fades into the green; hidden on small screens */}
+      <div className="absolute inset-y-0 right-0 hidden w-[46%] md:block">
+        <img
+          src="/peter-lynch.jpg"
+          alt="Peter Lynch"
+          onError={(e) => (e.currentTarget.style.display = "none")}
+          style={{
+            maskImage: "linear-gradient(to right, transparent 0%, black 45%)",
+            WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 45%)",
+          }}
+          className="h-full w-full object-cover object-[center_20%]"
+        />
+        <blockquote className="absolute bottom-6 right-6 w-72 rounded-2xl border border-white/10 bg-emerald-950/75 p-5 shadow-xl backdrop-blur-md">
+          <span className="block text-2xl font-bold leading-none text-amber-300">&ldquo;</span>
+          <p key={q} className="animate-fade-in mt-1 min-h-[3.5rem] text-base font-semibold leading-snug text-white">
+            {QUOTES[q]}
           </p>
-        ) : (
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            {tray.map((id, i) => {
-              const card = byId[id];
-              const last = i === tray.length - 1;
-              return (
-                <div key={id} className={`relative p-1.5 ${last ? "rounded-[22px] ring-2 ring-white" : ""}`}>
-                  <Avatar id={id} name={card?.name || id} size={52} />
-                  <button
-                    onClick={() => toggle(id)}
-                    aria-label={`Remove ${card?.name || id} from the group chat selection`}
-                    className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-[#26262b] text-neutral-300 transition-colors hover:text-white"
-                  >
-                    <X size={11} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+          <footer className="mt-3 flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-200/80">
+            — Peter Lynch
+            <span className="flex gap-1">
+              {QUOTES.map((_, i) => (
+                <span key={i} className={`h-1 rounded-full transition-all ${i === q ? "w-4 bg-amber-300" : "w-1 bg-white/30"}`} />
+              ))}
+            </span>
+          </footer>
+        </blockquote>
       </div>
 
-      <h1 className="font-display mt-4 text-center text-5xl font-medium tracking-tight text-white">
-        Experts
-      </h1>
-      <p className="mt-3 text-center text-base text-neutral-400">to help you complete your project</p>
-
-      {/* Category filter + group chat */}
-      <div className="mt-10 flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c}
-              onClick={() => setCategory(c)}
-              aria-pressed={category === c}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-                category === c
-                  ? "bg-white text-neutral-900"
-                  : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-        <button
-          disabled={!canGroup}
-          onClick={() => navigate(groupChatPath(tray))}
-          className="ml-auto flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-neutral-900 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Plus size={15} /> Group Chat
-        </button>
-      </div>
-
-      {rosterError && (
-        <p role="status" className="mt-8 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
-          The investor directory could not be reached, so no experts can be shown right now.
-          Check that the backend is running, then reload.
+      <div className="relative flex min-h-[460px] max-w-xl flex-col justify-center px-8 py-12 md:px-14">
+        <p className="animate-fade-in mb-4 w-fit rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-100">
+          Fidelity Magellan · 1977 – 1990
         </p>
-      )}
-      {roster === null && !rosterError && (
-        <p className="mt-10 text-center text-sm text-neutral-500">Loading experts…</p>
-      )}
-      {roster !== null && !rosterError && visible.length === 0 && (
-        <p className="mt-10 text-center text-sm text-neutral-500">No experts in this category yet.</p>
-      )}
+        <h1 className="animate-fade-in text-4xl font-bold leading-tight tracking-tight [animation-delay:80ms] md:text-5xl">
+          Invest in what <span className="bg-gradient-to-r from-emerald-200 to-amber-200 bg-clip-text text-transparent">you know.</span>
+        </h1>
+        <p className="animate-fade-in mt-4 text-base text-emerald-50/85 [animation-delay:160ms]">
+          Peter Lynch's playbook, applied to live market data.
+        </p>
 
-      {/* Expert cards */}
-      <div className="mt-6 grid gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {visible.map((card) => {
-          const inTray = tray.includes(card.id);
-          return (
-            <div
-              key={card.id}
-              onClick={() => card.openable && navigate(`/chat?persona=${card.id}`)}
-              className={`relative rounded-2xl border bg-[#141416] p-5 transition-colors ${
-                inTray ? "border-white/30" : "border-white/10"
-              } ${card.openable ? "cursor-pointer hover:border-white/25 hover:bg-[#17171a]" : "opacity-50"}`}
-            >
-              <div className="flex items-start gap-3.5">
-                <Avatar id={card.id} name={card.name} size={56} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 pr-8">
-                    <h3 className="text-[15px] font-semibold text-white">{card.name}</h3>
-                    {card.chip && (
-                      <span className="rounded-full border border-white/20 px-2 py-px text-[10px] font-medium uppercase tracking-wide text-neutral-300">
-                        {card.chip}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-neutral-400">
-                    {card.description}
-                  </p>
-                  {!card.available && (
-                    <p className="mt-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500">
-                      Unavailable
-                    </p>
-                  )}
-                </div>
-              </div>
-              <button
-                disabled={!card.selectable}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggle(card.id);
-                }}
-                aria-label={inTray ? `Remove ${card.name} from the group chat selection` : `Add ${card.name} to the group chat selection`}
-                aria-pressed={inTray}
-                className={`absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-                  inTray
-                    ? "border-white bg-white text-neutral-900"
-                    : "border-white/20 text-neutral-300 hover:border-white/50 hover:text-white"
-                } disabled:cursor-not-allowed disabled:opacity-40`}
-              >
-                {inTray ? <Check size={15} /> : <Plus size={15} />}
-              </button>
-            </div>
-          );
-        })}
+        <div className="mt-8 grid max-w-md grid-cols-3 gap-6">
+          <StatCounter value={29.2} decimals={1} suffix="%" label="Avg. return / yr" />
+          <StatCounter value={14} prefix="$" suffix="B" label="Fund size" />
+          <StatCounter value={13} suffix=" yrs" label="At the helm" />
+        </div>
+
+        <div className="mt-9 flex flex-wrap gap-3">
+          <Link
+            to="/chat"
+            className="flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-950/30 transition-transform hover:-translate-y-0.5 hover:bg-emerald-50 active:translate-y-0"
+          >
+            <MessageSquare size={16} /> Ask Lynch
+          </Link>
+          <Link
+            to="/dashboard"
+            className="group flex items-center gap-2 rounded-xl border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+          >
+            Analyse {count || 30} stocks <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
       </div>
+    </section>
+  );
+}
+
+export default function HomePage() {
+  const { tickers, defaults, error } = usePortfolio();
+  const live = useLiveRecords(tickers, defaults.length > 0 || !!error);
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-14 px-6 py-10">
+      <div className="space-y-4">
+        <Hero count={tickers.length} />
+        <LiveTape {...live} />
+      </div>
+
+      <section className="grid gap-5 md:grid-cols-3">
+        {FEATURES.map(({ to, icon: Icon, title, text }, i) => (
+          <Reveal key={to} delay={i * 100}>
+            <Link to={to} className="group block h-full">
+              <Card className="flex h-full items-center gap-4 p-5 transition-all group-hover:-translate-y-1 group-hover:border-emerald-300 group-hover:shadow-lg dark:group-hover:border-emerald-500/40">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-colors group-hover:bg-emerald-600 group-hover:text-white dark:bg-emerald-500/10 dark:text-emerald-400">
+                  <Icon size={22} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{text}</p>
+                </div>
+                <ArrowRight size={18} className="shrink-0 text-slate-300 transition-all group-hover:translate-x-1 group-hover:text-emerald-500" />
+              </Card>
+            </Link>
+          </Reveal>
+        ))}
+      </section>
+
+      <CheapestGrowth {...live} />
+      <CategoryExplorer {...live} />
+      <PegPlayground />
     </div>
   );
 }

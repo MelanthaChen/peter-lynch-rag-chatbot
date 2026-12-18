@@ -1,30 +1,25 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "./context/ThemeContext";
 import { PortfolioProvider } from "./context/PortfolioContext";
-import AppShell from "./components/AppShell";
+import Navbar from "./components/Navbar";
 import ChatBubble from "./components/ChatBubble";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
-import GroupChatPage from "./pages/GroupChatPage";
+import PanelPage from "./pages/PanelPage";
 import DashboardPage from "./pages/DashboardPage";
 import LongShortPage from "./pages/LongShortPage";
 
-// Shell pages share the dark experts-directory chrome (sidebar + footer).
-// /chat stays full-screen with its own conversation sidebar.
-function Shell({ children }) {
+function Layout({ children }) {
   return (
-    <AppShell>
-      {children}
+    <div className="flex min-h-screen flex-col">
+      <Navbar />
+      <main className="flex-1">{children}</main>
+      <footer className="border-t border-slate-200 px-6 py-4 text-center text-xs text-slate-400 dark:border-slate-800">
+        CSYE7380 · Team Lynch · Educational project, not investment advice.
+      </footer>
       <ChatBubble />
-    </AppShell>
+    </div>
   );
-}
-
-// The standalone panel page is gone: multi-persona chat lives at
-// /group-chat. Old /panel links (including ?personas= handoffs) redirect.
-function PanelRedirect() {
-  const { search } = useLocation();
-  return <Navigate to={`/group-chat${search}`} replace />;
 }
 
 export default function App() {
@@ -34,11 +29,10 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/chat" element={<ChatPage />} />
-            <Route path="/group-chat" element={<Shell><GroupChatPage /></Shell>} />
-            <Route path="/panel" element={<PanelRedirect />} />
-            <Route path="/" element={<Shell><HomePage /></Shell>} />
-            <Route path="/dashboard" element={<Shell><DashboardPage /></Shell>} />
-            <Route path="/long-short" element={<Shell><LongShortPage /></Shell>} />
+            <Route path="/panel" element={<Layout><PanelPage /></Layout>} />
+            <Route path="/" element={<Layout><HomePage /></Layout>} />
+            <Route path="/dashboard" element={<Layout><DashboardPage /></Layout>} />
+            <Route path="/long-short" element={<Layout><LongShortPage /></Layout>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

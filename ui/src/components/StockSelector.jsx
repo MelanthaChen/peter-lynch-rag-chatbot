@@ -34,7 +34,7 @@ export default function StockSelector() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Add tickers, e.g. TSLA, COST"
-              className="w-56 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm outline-none focus:border-emerald-500 dark:border-white/15 dark:bg-[#1b1b1e]"
+              className="w-56 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800"
             />
             <button className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
               <Plus size={14} /> Add
@@ -44,14 +44,14 @@ export default function StockSelector() {
             onClick={reset}
             disabled={isDefault}
             title="Reset to Dow Jones 30"
-            className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-white/15 dark:text-slate-300 dark:hover:bg-white/5"
+            className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <RotateCcw size={14} /> Dow 30
           </button>
           <button
             onClick={clear}
             title="Remove all"
-            className="flex items-center rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:hover:bg-white/5"
+            className="flex items-center rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             <Trash2 size={14} />
           </button>
@@ -64,7 +64,7 @@ export default function StockSelector() {
             key={t}
             className={`group flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
               defaults.includes(t)
-                ? "bg-slate-100 text-slate-700 dark:bg-[#1b1b1e] dark:text-slate-300"
+                ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30"
             }`}
           >
