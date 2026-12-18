@@ -1,5 +1,5 @@
 // Pure logic for the Experts directory (kept separate from HomePage so it can
-// be unit-tested with node --test, like utils/personaChat.js / panelChat.js).
+// be unit-tested with node --test, like utils/personaChat.js / groupChat.js).
 
 export const CATEGORIES = ["All", "Value", "Growth", "Macro", "Technical"];
 
@@ -55,7 +55,7 @@ export function initialsOf(name) {
 }
 
 // One card model per roster row, in roster order. Unavailable investors stay
-// visible but are neither openable (1:1 chat) nor selectable (panel tray).
+// visible but are neither openable (1:1 chat) nor selectable (group chat tray).
 export function buildCards(roster) {
   return (roster || []).map((row) => {
     const category = categoryOf(row.id);
@@ -84,10 +84,22 @@ export function toggleTray(tray, id) {
   return tray.includes(id) ? tray.filter((t) => t !== id) : [...tray, id];
 }
 
-// Group chat needs at least one investor; a single pick runs as a solo panel.
+// Group chat needs at least one investor; a single pick runs solo (the lone
+// investor answers, then takes a second look at their own answer).
 export const groupChatEnabled = (tray) => Array.isArray(tray) && tray.length >= 1;
 
-export const panelPath = (tray) => `/panel?personas=${(tray || []).join(",")}`;
+export const groupChatPath = (tray) => `/group-chat?personas=${(tray || []).join(",")}`;
+
+// Sidebar Experts section: one row per roster entry, in roster order.
+// Unavailable investors stay visible but are not clickable.
+export function sidebarExperts(roster) {
+  return (roster || []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    available: row.available === true,
+    clickable: row.available === true,
+  }));
+}
 
 // Tray persistence: localStorage holds the JSON string these produce/consume.
 export function readTray(raw) {

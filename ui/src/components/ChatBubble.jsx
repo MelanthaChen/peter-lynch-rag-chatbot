@@ -5,7 +5,7 @@ import Logo from "./Logo";
 import ChatMessage from "./ChatMessage";
 import { sendMessage } from "../services/api";
 
-// Floating "Ask Lynch" bubble shown on every page except the full chat page.
+// Floating quick-chat bubble shown on every page except the full chat page.
 const KEY = "lynch-bubble-chat";
 const QUICK = [
   "What is a ten-bagger?",
@@ -69,8 +69,8 @@ export default function ChatBubble() {
           <div className="flex items-center gap-3 border-b border-white/10 bg-[#17171a] px-4 py-3 text-white">
             <Logo size={34} />
             <div className="flex-1 leading-tight">
-              <div className="text-sm font-semibold">Ask Lynch</div>
-              <div className="text-[11px] text-neutral-400">Answers from the Lynch Q&A dataset</div>
+              <div className="text-sm font-semibold">Chat</div>
+              <div className="text-[11px] text-neutral-400">Quick chat with Peter Lynch</div>
             </div>
             {messages.length > 0 && (
               <button onClick={() => setMessages([])} title="Clear chat" className="rounded-md p-1.5 hover:bg-white/15">
@@ -147,11 +147,11 @@ export default function ChatBubble() {
       {/* Bubble */}
       <button
         onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Close chat" : "Ask Lynch"}
+        aria-label={open ? "Close chat" : "Open chat"}
         className="group flex h-14 items-center gap-2 rounded-full bg-white pl-4 pr-5 text-neutral-900 shadow-lg shadow-black/40 transition-all hover:scale-105 hover:bg-neutral-200"
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}
-        <span className="text-sm font-semibold">{open ? "Close" : "Ask Lynch"}</span>
+        <span className="text-sm font-semibold">{open ? "Close" : "Chat"}</span>
         {!open && <span className="absolute right-1 top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-[#0a0a0b]" />}
       </button>
     </div>

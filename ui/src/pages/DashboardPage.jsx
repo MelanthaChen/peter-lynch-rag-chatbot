@@ -79,7 +79,7 @@ function DetailPanel({ row, columns, glossary, onClose }) {
           to={`/chat?q=${encodeURIComponent(`What would Peter Lynch think of $${row.ticker}?`)}`}
           className="mb-5 flex items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-sm font-semibold text-neutral-900 hover:bg-neutral-200"
         >
-          <MessageSquare size={16} /> Ask Lynch about {row.ticker}
+          <MessageSquare size={16} /> Chat about {row.ticker}
         </Link>
         <p className="mb-4 text-xs text-slate-500">
           The category is a rough guess from one year of earnings growth and market cap. Lynch classified from

@@ -119,7 +119,7 @@ export default function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // /chat?q=... (from the dashboard's "Ask Lynch" buttons) starts a fresh chat with that question.
+  // /chat?q=... (from the dashboard's "Chat about" buttons) starts a fresh chat with that question.
   // The ref stops React StrictMode (dev only) from sending it twice.
   const handledQuery = useRef(false);
   useEffect(() => {

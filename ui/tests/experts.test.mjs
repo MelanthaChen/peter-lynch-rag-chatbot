@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CATEGORIES, buildCards, filterByCategory, toggleTray, groupChatEnabled,
-  panelPath, readTray, writeTray, pruneTray, initialsOf,
+  groupChatPath, readTray, writeTray, pruneTray, initialsOf, sidebarExperts,
 } from "../src/utils/experts.js";
 
 // Roster fixture in backend order (persona_backend catalog), all available.
@@ -53,10 +53,25 @@ test("tray toggle adds, then removes, preserving insertion order", () => {
 
 test("group chat is disabled at zero selected and enabled from one up", () => {
   assert.equal(groupChatEnabled([]), false);
-  assert.equal(groupChatEnabled(["lynch"]), true); // solo panel fallback
+  assert.equal(groupChatEnabled(["lynch"]), true); // solo second-look fallback
   assert.equal(groupChatEnabled(["lynch", "buffett"]), true);
-  assert.equal(panelPath(["buffett", "graham"]), "/panel?personas=buffett,graham");
-  assert.equal(panelPath(["lynch"]), "/panel?personas=lynch");
+  assert.equal(groupChatPath(["buffett", "graham"]), "/group-chat?personas=buffett,graham");
+  assert.equal(groupChatPath(["lynch"]), "/group-chat?personas=lynch");
+});
+
+test("sidebar Experts section lists all seven in roster order, unavailable not clickable", () => {
+  const rows = sidebarExperts(roster);
+  assert.deepEqual(rows.map((r) => r.id),
+    ["lynch", "buffett", "munger", "graham", "soros", "wyckoff", "livermore"]);
+  assert.ok(rows.every((r) => r.available && r.clickable));
+  const mixed = roster.map((r) => (r.id === "wyckoff" ? { ...r, available: false } : r));
+  const mixedRows = sidebarExperts(mixed);
+  assert.equal(mixedRows.length, 7);
+  assert.deepEqual(mixedRows.find((r) => r.id === "wyckoff"),
+    { id: "wyckoff", name: "Richard D. Wyckoff", available: false, clickable: false });
+  assert.equal(mixedRows.find((r) => r.id === "lynch").clickable, true);
+  assert.deepEqual(sidebarExperts(null), []);
+  assert.deepEqual(sidebarExperts(undefined), []);
 });
 
 test("unavailable roster rows render as non-selectable, non-openable cards", () => {

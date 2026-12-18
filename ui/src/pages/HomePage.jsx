@@ -6,11 +6,11 @@ import { fetchPersonas } from "../services/api";
 import { readRoster } from "../utils/personaChat";
 import {
   CATEGORIES, TRAY_KEY, buildCards, filterByCategory, toggleTray,
-  groupChatEnabled, panelPath, readTray, writeTray, pruneTray,
+  groupChatEnabled, groupChatPath, readTray, writeTray, pruneTray,
 } from "../utils/experts";
 
-// Experts directory: pick an investor for a 1:1 chat, or build a panel tray
-// and hand it to /panel as a group chat. Roster and availability come from
+// Experts directory: pick an investor for a 1:1 chat, or build a selection
+// tray and hand it to /group-chat. Roster and availability come from
 // GET /api/personas; the tray persists in localStorage across visits.
 export default function HomePage() {
   const navigate = useNavigate();
@@ -63,7 +63,7 @@ export default function HomePage() {
       <div className="flex min-h-[76px] items-start justify-center">
         {tray.length === 0 ? (
           <p className="pt-6 text-center text-sm text-neutral-500">
-            Add investors with the + on their card to build a panel.
+            Add investors with the + on their card to start a group chat.
           </p>
         ) : (
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -75,7 +75,7 @@ export default function HomePage() {
                   <Avatar id={id} name={card?.name || id} size={52} />
                   <button
                     onClick={() => toggle(id)}
-                    aria-label={`Remove ${card?.name || id} from the panel tray`}
+                    aria-label={`Remove ${card?.name || id} from the group chat selection`}
                     className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-[#26262b] text-neutral-300 transition-colors hover:text-white"
                   >
                     <X size={11} />
@@ -112,7 +112,7 @@ export default function HomePage() {
         </div>
         <button
           disabled={!canGroup}
-          onClick={() => navigate(panelPath(tray))}
+          onClick={() => navigate(groupChatPath(tray))}
           className="ml-auto flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-neutral-900 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Plus size={15} /> Group Chat
@@ -171,7 +171,7 @@ export default function HomePage() {
                   e.stopPropagation();
                   toggle(card.id);
                 }}
-                aria-label={inTray ? `Remove ${card.name} from the panel tray` : `Add ${card.name} to the panel tray`}
+                aria-label={inTray ? `Remove ${card.name} from the group chat selection` : `Add ${card.name} to the group chat selection`}
                 aria-pressed={inTray}
                 className={`absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
                   inTray

@@ -1,11 +1,11 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider } from "./context/ThemeContext";
 import { PortfolioProvider } from "./context/PortfolioContext";
 import AppShell from "./components/AppShell";
 import ChatBubble from "./components/ChatBubble";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
-import PanelPage from "./pages/PanelPage";
+import GroupChatPage from "./pages/GroupChatPage";
 import DashboardPage from "./pages/DashboardPage";
 import LongShortPage from "./pages/LongShortPage";
 
@@ -20,6 +20,13 @@ function Shell({ children }) {
   );
 }
 
+// The standalone panel page is gone: multi-persona chat lives at
+// /group-chat. Old /panel links (including ?personas= handoffs) redirect.
+function PanelRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/group-chat${search}`} replace />;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -27,7 +34,8 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/chat" element={<ChatPage />} />
-            <Route path="/panel" element={<Shell><PanelPage /></Shell>} />
+            <Route path="/group-chat" element={<Shell><GroupChatPage /></Shell>} />
+            <Route path="/panel" element={<PanelRedirect />} />
             <Route path="/" element={<Shell><HomePage /></Shell>} />
             <Route path="/dashboard" element={<Shell><DashboardPage /></Shell>} />
             <Route path="/long-short" element={<Shell><LongShortPage /></Shell>} />

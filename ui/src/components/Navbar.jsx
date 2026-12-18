@@ -1,16 +1,20 @@
 import { NavLink } from "react-router-dom";
 import { LayoutGrid, MessageSquare, Users, Table2, ScatterChart } from "lucide-react";
 import Logo from "./Logo";
+import { NAVBAR_LINKS } from "../utils/navigation";
 
 // Top bar used by the full-screen chat page (shell pages use AppShell's
-// sidebar instead). Dark charcoal to match the rest of the app.
-export const NAV_LINKS = [
-  { to: "/", label: "Experts", icon: LayoutGrid },
-  { to: "/chat", label: "Ask Lynch", icon: MessageSquare },
-  { to: "/panel", label: "Panel", icon: Users },
-  { to: "/dashboard", label: "Stock Dashboard", icon: Table2 },
-  { to: "/long-short", label: "Clusters", icon: ScatterChart },
-];
+// sidebar instead). Dark charcoal to match the rest of the app. Labels and
+// routes come from utils/navigation.js, shared with the sidebar.
+const LINK_ICONS = {
+  "/": LayoutGrid,
+  "/chat": MessageSquare,
+  "/group-chat": Users,
+  "/dashboard": Table2,
+  "/long-short": ScatterChart,
+};
+
+export const NAV_LINKS = NAVBAR_LINKS.map((link) => ({ ...link, icon: LINK_ICONS[link.to] }));
 
 export default function Navbar({ className = "", compact = false }) {
   return (
