@@ -49,7 +49,7 @@ def _gen_groq(question, results):
     resp = client.chat.completions.create(
         model=config.GROQ_MODEL,
         messages=[{"role": "user", "content": _prompt(question, results)}],
-        temperature=0.3, max_tokens=400)
+        temperature=0.3, max_tokens=1024)
     return resp.choices[0].message.content.strip()
 
 
@@ -128,11 +128,16 @@ def answer_question(question, top_k=config.TOP_K):
     for name, fn in attempts:
         try:
             text = fn(question, results)
+            if not text:
+                print(f"[rag_chain] generator returned empty: {name}",
+                      file=sys.stderr, flush=True)
             if text:
                 return {"answer": text, "sources": sources, "generator": name,
                         "best_dense_score": best_dense}
         except Exception as exc:
             errors.append(f"{name}: {exc}")
+            print(f"[rag_chain] generator attempt failed: {name}: {exc}",
+                  file=sys.stderr, flush=True)
     return {"answer": _gen_extractive(question, results), "sources": sources,
             "generator": "extractive (after errors: " + "; ".join(errors) + ")",
             "best_dense_score": best_dense}
