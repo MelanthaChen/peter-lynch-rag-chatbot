@@ -188,8 +188,8 @@ def panel(req: PanelRequest):
     silently replaced."""
     import panel as panel_module
 
-    if not (2 <= len(req.personas) <= 7):
-        raise HTTPException(422, "Select between 2 and 7 investors for a panel.")
+    if not (1 <= len(req.personas) <= 7):
+        raise HTTPException(422, "Select between 1 and 7 investors for a panel.")
     try:
         return panel_module.run_panel(req.personas, req.question)
     except ValueError as e:

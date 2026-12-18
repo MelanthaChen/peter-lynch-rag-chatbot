@@ -150,11 +150,20 @@ class Endpoint(unittest.TestCase):
         routes = {(r.path, m) for r in server.app.routes for m in getattr(r, "methods", [])}
         self.assertIn(("/api/panel", "POST"), routes)
 
-    def test_panel_requires_two_to_seven_ids(self):
-        for personas in (["buffett"], ["a"] * 8):
+    def test_panel_requires_one_to_seven_ids(self):
+        for personas in ([], ["a"] * 8):
             with self.assertRaises(HTTPException) as err:
                 server.panel(server.PanelRequest(personas=personas, question="Q?"))
             self.assertEqual(err.exception.status_code, 422)
+
+    def test_panel_solo_persona_delegates(self):
+        # Group Chat allows a single selected investor; panel.py's solo
+        # fallback gives them a second-look round against their own answer.
+        sentinel = {"question": "Q?", "turns": [], "unavailable": []}
+        with patch.object(panel, "run_panel", return_value=sentinel) as run:
+            out = server.panel(server.PanelRequest(personas=["buffett"], question="Q?"))
+        self.assertIs(out, sentinel)
+        run.assert_called_once_with(["buffett"], "Q?")
 
     def test_panel_blank_question_is_422(self):
         with self.assertRaises(HTTPException) as err:
