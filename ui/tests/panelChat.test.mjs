@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  togglePersona, selectionError, defaultSelection, readPanelResult, groupTurns,
+  togglePersona, selectionError, parsePersonasParam, defaultSelection, readPanelResult, groupTurns,
 } from "../src/utils/panelChat.js";
 import { runPanel } from "../src/services/api.js";
 
@@ -18,11 +18,26 @@ test("toggle adds and removes, never exceeding the panel maximum", () => {
   assert.deepEqual(togglePersona(full, "h"), full);
 });
 
-test("selection needs two AVAILABLE investors; unavailable picks do not count", () => {
+test("selection needs one AVAILABLE investor; a solo panel is allowed", () => {
   assert.equal(selectionError(["lynch", "buffett"], roster), null);
-  assert.match(selectionError(["lynch"], roster), /at least 2/);
-  assert.match(selectionError(["lynch", "soros"], roster), /at least 2/);
-  assert.match(selectionError([], roster), /at least 2/);
+  // One available investor runs as a solo panel (backend solo fallback).
+  assert.equal(selectionError(["lynch"], roster), null);
+  assert.equal(selectionError(["lynch", "soros"], roster), null);
+  // Zero usable picks (none chosen, or only unavailable ones) still blocks.
+  assert.match(selectionError(["soros"], roster), /at least 1/);
+  assert.match(selectionError([], roster), /at least 1/);
+});
+
+test("directory handoff param keeps known available ids, deduped, in order", () => {
+  assert.deepEqual(parsePersonasParam("buffett,lynch", roster), ["buffett", "lynch"]);
+  assert.deepEqual(parsePersonasParam("lynch,lynch,buffett", roster), ["lynch", "buffett"]);
+  // Unavailable and unknown ids are dropped; nothing usable means no handoff.
+  assert.deepEqual(parsePersonasParam("soros,buffett", roster), ["buffett"]);
+  assert.equal(parsePersonasParam("soros", roster), null);
+  assert.equal(parsePersonasParam("nobody", roster), null);
+  assert.equal(parsePersonasParam("", roster), null);
+  assert.equal(parsePersonasParam(null, roster), null);
+  assert.equal(parsePersonasParam(undefined, roster), null);
 });
 
 test("default selection is Lynch plus the first other available investor", () => {

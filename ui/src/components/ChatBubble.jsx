@@ -64,13 +64,13 @@ export default function ChatBubble() {
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
       {open && (
-        <div className="flex h-[min(600px,calc(100vh-7rem))] w-[min(400px,calc(100vw-3rem))] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl animate-fade-in dark:border-slate-700 dark:bg-[#0f1a15]">
+        <div className="flex h-[min(600px,calc(100vh-7rem))] w-[min(400px,calc(100vw-3rem))] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl animate-fade-in dark:border-white/15 dark:bg-[#101012]">
           {/* Header */}
-          <div className="flex items-center gap-3 bg-gradient-to-r from-emerald-600 to-emerald-700 px-4 py-3 text-white">
+          <div className="flex items-center gap-3 border-b border-white/10 bg-[#17171a] px-4 py-3 text-white">
             <Logo size={34} />
             <div className="flex-1 leading-tight">
               <div className="text-sm font-semibold">Ask Lynch</div>
-              <div className="text-[11px] text-emerald-100">Answers from the Lynch Q&A dataset</div>
+              <div className="text-[11px] text-neutral-400">Answers from the Lynch Q&A dataset</div>
             </div>
             {messages.length > 0 && (
               <button onClick={() => setMessages([])} title="Clear chat" className="rounded-md p-1.5 hover:bg-white/15">
@@ -97,7 +97,7 @@ export default function ChatBubble() {
                     <button
                       key={q}
                       onClick={() => send(q)}
-                      className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300"
+                      className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-600 hover:border-emerald-300 dark:border-white/15 dark:bg-[#1b1b1e] dark:text-slate-300"
                     >
                       {q}
                     </button>
@@ -124,18 +124,18 @@ export default function ChatBubble() {
               e.preventDefault();
               send(input);
             }}
-            className="flex gap-2 border-t border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
+            className="flex gap-2 border-t border-slate-200 bg-white p-3 dark:border-white/15 dark:bg-[#141416]"
           >
             <input
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type your question…"
-              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800"
+              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-white/15 dark:bg-[#1b1b1e]"
             />
             <button
               disabled={loading || !input.trim()}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-neutral-900 hover:bg-neutral-200 disabled:opacity-40"
               aria-label="Send"
             >
               <Send size={16} />
@@ -148,11 +148,11 @@ export default function ChatBubble() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close chat" : "Ask Lynch"}
-        className="group flex h-14 items-center gap-2 rounded-full bg-emerald-600 pl-4 pr-5 text-white shadow-lg shadow-emerald-900/30 transition-all hover:scale-105 hover:bg-emerald-700"
+        className="group flex h-14 items-center gap-2 rounded-full bg-white pl-4 pr-5 text-neutral-900 shadow-lg shadow-black/40 transition-all hover:scale-105 hover:bg-neutral-200"
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}
         <span className="text-sm font-semibold">{open ? "Close" : "Ask Lynch"}</span>
-        {!open && <span className="absolute right-1 top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white dark:ring-[#0b1410]" />}
+        {!open && <span className="absolute right-1 top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-[#0a0a0b]" />}
       </button>
     </div>
   );

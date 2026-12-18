@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Plus, Send, Trash2, MessageSquare, PanelLeftClose, PanelLeft } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Plus, Send, Trash2, MessageSquare, PanelLeftClose, PanelLeft, ArrowLeft } from "lucide-react";
 import Navbar from "../components/Navbar";
-import Logo from "../components/Logo";
+import Avatar from "../components/Avatar";
 import ChatMessage from "../components/ChatMessage";
 import { fetchPersonas, sendMessage } from "../services/api";
 import { LYNCH, readRoster, ownerOf, visibleChats, historyFor, addToChat } from "../utils/personaChat";
@@ -101,6 +101,24 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, loading]);
 
+  // Entry links: /chat?persona=<id> (Experts directory cards) starts a fresh
+  // draft for that investor; /chat?chat=<id> (sidebar recent chats) reopens
+  // that conversation. The ref stops React StrictMode (dev only) applying it
+  // twice.
+  const handledEntry = useRef(false);
+  useEffect(() => {
+    if (handledEntry.current) return;
+    handledEntry.current = true;
+    const chatId = params.get("chat");
+    const p = params.get("persona");
+    if (chatId) {
+      setActiveId(chatId);
+    } else if (p && /^[a-z][a-z0-9_-]*$/.test(p)) {
+      fresh(p);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // /chat?q=... (from the dashboard's "Ask Lynch" buttons) starts a fresh chat with that question.
   // The ref stops React StrictMode (dev only) from sending it twice.
   const handledQuery = useRef(false);
@@ -154,24 +172,29 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="fixed inset-0 flex bg-slate-50 dark:bg-[#0b1410]">
+    <div className="fixed inset-0 flex bg-[#0a0a0b] text-neutral-100">
       {/* Sidebar */}
       {sidebar && (
-        <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/60">
-          <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Conversations</span>
-            <button onClick={() => setSidebar(false)} className="text-slate-400 hover:text-slate-600" aria-label="Hide sidebar">
+        <aside className="flex w-64 shrink-0 flex-col border-r border-white/10 bg-[#0e0e10]">
+          <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+            <Link to="/" className="flex items-center gap-1.5 text-sm font-medium text-neutral-300 transition-colors hover:text-white">
+              <ArrowLeft size={15} /> Experts
+            </Link>
+            <button onClick={() => setSidebar(false)} className="text-neutral-500 hover:text-neutral-200" aria-label="Hide sidebar">
               <PanelLeftClose size={18} />
             </button>
           </div>
           <div className="p-3">
             <button
               onClick={() => fresh(persona)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-white py-2 text-sm font-semibold text-neutral-900 transition-colors hover:bg-neutral-200"
             >
               <Plus size={16} /> New chat
             </button>
           </div>
+          <p className="px-4 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+            Conversations
+          </p>
           <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
             {chats.map((c) => (
               <div
@@ -179,8 +202,8 @@ export default function ChatPage() {
                 onClick={() => { setInput(""); draftId.current = null; setActiveId(c.id); }}
                 className={`group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm ${
                   c.id === activeId
-                    ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/60"
+                    ? "bg-white/10 text-white"
+                    : "text-neutral-400 hover:bg-white/5"
                 }`}
               >
                 <MessageSquare size={14} className="shrink-0" />
@@ -190,14 +213,14 @@ export default function ChatPage() {
                     e.stopPropagation();
                     remove(c.id);
                   }}
-                  className="hidden text-slate-400 hover:text-rose-500 group-hover:block"
+                  className="hidden text-neutral-500 hover:text-rose-400 group-hover:block"
                   aria-label="Delete conversation"
                 >
                   <Trash2 size={14} />
                 </button>
               </div>
             ))}
-            {chats.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No conversations yet.</p>}
+            {chats.length === 0 && <p className="px-3 py-2 text-xs text-neutral-600">No conversations yet.</p>}
           </div>
         </aside>
       )}
@@ -207,7 +230,7 @@ export default function ChatPage() {
           {!sidebar && (
             <button
               onClick={() => setSidebar(true)}
-              className="absolute left-2 top-5 z-50 text-slate-400 hover:text-slate-600"
+              className="absolute left-2 top-5 z-50 text-neutral-500 hover:text-neutral-200"
               aria-label="Show sidebar"
             >
               <PanelLeft size={18} />
@@ -216,26 +239,26 @@ export default function ChatPage() {
           <Navbar compact className={sidebar ? "" : "pl-10"} />
         </div>
 
-        <div className="border-b border-slate-200 bg-white px-6 py-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+        <div className="border-b border-white/10 bg-[#0e0e10] px-6 py-3 text-sm">
           <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3">
-            <label htmlFor="investor" className="font-semibold">Investor perspective</label>
+            <label htmlFor="investor" className="font-semibold text-neutral-200">Investor perspective</label>
             <select id="investor" value={persona} onChange={(e) => fresh(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              className="rounded-lg border border-white/15 bg-[#141416] px-2 py-1.5 text-neutral-100">
               {!person && <option value={persona} disabled>{name} · unavailable</option>}
               {roster.map((row) => <option key={row.id} value={row.id} disabled={!row.available}>
                 {row.name}{row.available ? "" : " · unavailable"}
               </option>)}
             </select>
-            {rosterError && <span role="status">Investor directory unavailable. Only Lynch chat can send questions.</span>}
+            {rosterError && <span role="status" className="text-xs text-rose-300">Investor directory unavailable. Only Lynch chat can send questions.</span>}
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {messages.length === 0 ? (
             <div className="mx-auto max-w-3xl pt-6 animate-fade-in">
               <div className="mb-8 flex flex-col items-center text-center">
-                <Logo size={56} />
-                <h1 className="mt-4 text-2xl font-semibold text-slate-900 dark:text-slate-100">Ask {name}</h1>
-                <p className="mt-1 max-w-lg text-sm text-slate-500 dark:text-slate-400">
+                <Avatar id={persona} name={name} size={56} />
+                <h1 className="font-display mt-4 text-3xl font-semibold text-white">Ask {name}</h1>
+                <p className="mt-1 max-w-lg text-sm text-neutral-400">
                   {persona === LYNCH.id
                     ? "Answers draw on the Lynch Q&A collection. Mention a Dow ticker (or use $TSLA) for financial ratios."
                     : "Explore this investor’s ideas through the indexed sources. Open a citation to check the evidence."}
@@ -244,14 +267,14 @@ export default function ChatPage() {
               <div className="grid gap-4 md:grid-cols-3">
                 {samples.map(({ group, items }) => (
                   <div key={group}>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{group}</p>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">{group}</p>
                     <div className="space-y-2">
                       {items.map((q) => (
                         <button
                           key={q}
                           disabled={!canSend || loading}
                           onClick={() => send(q)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-emerald-500/40"
+                          className="w-full rounded-xl border border-white/10 bg-[#141416] px-3 py-2.5 text-left text-sm text-neutral-300 transition-colors hover:border-white/30 hover:bg-[#17171a] disabled:opacity-40"
                         >
                           {q}
                         </button>
@@ -269,11 +292,11 @@ export default function ChatPage() {
               {loading && (
                 <div className="flex items-center gap-3">
                   <div className="animate-pulse">
-                    <Logo size={32} />
+                    <Avatar id={persona} name={name} size={32} />
                   </div>
-                  <div className="flex gap-1 rounded-2xl rounded-tl-sm bg-white px-4 py-3 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
+                  <div className="flex gap-1 rounded-2xl rounded-tl-sm bg-[#17171a] px-4 py-3 ring-1 ring-white/10">
                     {[0, 150, 300].map((d) => (
-                      <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-emerald-500" style={{ animationDelay: `${d}ms` }} />
+                      <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-white" style={{ animationDelay: `${d}ms` }} />
                     ))}
                   </div>
                 </div>
@@ -283,7 +306,7 @@ export default function ChatPage() {
           )}
         </div>
 
-        <div className="border-t border-slate-200 bg-white/80 px-6 py-4 backdrop-blur dark:border-slate-800 dark:bg-[#0b1410]/80">
+        <div className="border-t border-white/10 bg-[#0a0a0b]/80 px-6 py-4 backdrop-blur">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -304,17 +327,17 @@ export default function ChatPage() {
               disabled={!canSend}
               aria-label="Question"
               placeholder={canSend ? `Ask about ${name}’s investing ideas…` : "This investor is unavailable."}
-              className="max-h-40 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
+              className="max-h-40 flex-1 resize-none rounded-xl border border-white/10 bg-[#141416] px-4 py-3 text-sm text-neutral-100 outline-none placeholder:text-neutral-500 focus:border-white/40"
             />
             <button
               disabled={!canSend || loading || !input.trim()}
-              className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-neutral-900 transition-colors hover:bg-neutral-200 disabled:opacity-40"
               aria-label="Send"
             >
               <Send size={18} />
             </button>
           </form>
-          <p className="mx-auto mt-2 max-w-3xl text-center text-[11px] text-slate-400">
+          <p className="mx-auto mt-2 max-w-3xl text-center text-[11px] text-neutral-500">
             Educational simulation, not the investor speaking or giving investment advice.
           </p>
         </div>

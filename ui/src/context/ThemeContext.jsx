@@ -1,21 +1,19 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 const ThemeContext = createContext(null);
 
+// The UI is dark-only (near-black charcoal directory theme), so the theme is
+// pinned: the `dark` class is always on <html>, every `dark:` variant always
+// applies, and consumers reading `dark` (e.g. chart colors) always get true.
+// `toggle` is kept as a no-op so existing callers keep working.
 export function ThemeProvider({ children }) {
-  const [dark, setDark] = useState(() => {
-    const saved = localStorage.getItem("lynch-theme");
-    if (saved) return saved === "dark";
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
-
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("lynch-theme", dark ? "dark" : "light");
-  }, [dark]);
+    document.documentElement.classList.add("dark");
+    localStorage.setItem("lynch-theme", "dark");
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ dark, toggle: () => setDark((d) => !d) }}>
+    <ThemeContext.Provider value={{ dark: true, toggle: () => {} }}>
       {children}
     </ThemeContext.Provider>
   );

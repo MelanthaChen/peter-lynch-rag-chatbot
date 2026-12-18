@@ -35,7 +35,7 @@ function GlossaryCard({ g }) {
     <div tabIndex={0} className="group relative h-full rounded-2xl outline-none" aria-label={`${g.label}: ${g.meaning} ${g.lynch ?? ""}`}>
       <Card className="h-full p-4 transition-colors group-hover:border-emerald-300 dark:group-hover:border-emerald-500/40">{body(false)}</Card>
       {/* Solid background (Card's dark bg is translucent) so cards underneath don't show through */}
-      <div className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 origin-top scale-[0.98] rounded-2xl border border-emerald-300 bg-white p-4 opacity-0 shadow-xl transition-all duration-200 group-hover:pointer-events-auto group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-focus:visible group-focus:scale-100 group-focus:opacity-100 dark:border-emerald-500/40 dark:bg-[#111d18]">
+      <div className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 origin-top scale-[0.98] rounded-2xl border border-emerald-300 bg-white p-4 opacity-0 shadow-xl transition-all duration-200 group-hover:pointer-events-auto group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-focus:visible group-focus:scale-100 group-focus:opacity-100 dark:border-emerald-500/40 dark:bg-[#17171a]">
         {body(true)}
       </div>
     </div>
@@ -63,7 +63,7 @@ function DetailPanel({ row, columns, glossary, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl animate-fade-in dark:bg-slate-900"
+        className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl animate-fade-in dark:bg-[#141416]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between">
@@ -77,7 +77,7 @@ function DetailPanel({ row, columns, glossary, onClose }) {
         </div>
         <Link
           to={`/chat?q=${encodeURIComponent(`What would Peter Lynch think of $${row.ticker}?`)}`}
-          className="mb-5 flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-medium text-white hover:bg-emerald-700"
+          className="mb-5 flex items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-sm font-semibold text-neutral-900 hover:bg-neutral-200"
         >
           <MessageSquare size={16} /> Ask Lynch about {row.ticker}
         </Link>
@@ -90,7 +90,7 @@ function DetailPanel({ row, columns, glossary, onClose }) {
             const g = glossary[c];
             const signal = c === "pegCalc" ? row.pegSignal : c === "pegDivAdj" ? row.pegDivAdjSignal : null;
             return (
-              <div key={c} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+              <div key={c} className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{g?.label || c}</span>
                   <span className={`font-mono text-sm font-semibold ${signal ? SIGNAL_STYLE[signal] : "text-slate-900 dark:text-slate-100"}`}>
@@ -189,7 +189,7 @@ export default function DashboardPage() {
         <button
           onClick={() => load(true)}
           disabled={loading || !tickers.length}
-          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-white/15 dark:bg-[#141416] dark:text-slate-300"
         >
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh data
         </button>
@@ -219,14 +219,14 @@ export default function DashboardPage() {
         ) : (
           <div className={`overflow-x-auto ${loading ? "opacity-60" : ""}`}>
             <table className="w-full text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
+              <thead className="border-b border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#141416]">
                 <tr>
                   {header("ticker", "Ticker")}
                   {header("category", "Lynch category (est.)")}
                   {columns.map((c) => header(c, glossary[c]?.label || c, glossary[c]?.meaning))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100 dark:divide-white/10">
                 {rows.map((r) => (
                   <tr
                     key={r.ticker}

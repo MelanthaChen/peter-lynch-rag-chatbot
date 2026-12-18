@@ -1,7 +1,9 @@
 // Pure helpers for the panel view (kept separate from PanelPage so they can
 // be unit-tested with node --test, like utils/personaChat.js).
 
-export const PANEL_MIN = 2;
+// A panel runs with a single panelist too: the backend's solo fallback gives
+// the lone investor a second-look round instead of a discussion round.
+export const PANEL_MIN = 1;
 export const PANEL_MAX = 7;
 
 export function togglePersona(selected, id) {
@@ -14,8 +16,24 @@ export function selectionError(selected, roster) {
   const available = new Set(roster.filter((r) => r.available).map((r) => r.id));
   const usable = selected.filter((id) => available.has(id));
   if (usable.length < PANEL_MIN)
-    return `Pick at least ${PANEL_MIN} available investors for a panel.`;
+    return `Pick at least ${PANEL_MIN} available investor for a panel.`;
   return null;
+}
+
+// Experts-directory handoff: /panel?personas=buffett,graham initializes the
+// selection. Only known, available ids survive (deduped, order preserved,
+// capped at PANEL_MAX); returns null when nothing usable was handed over so
+// the caller can fall back to the default selection.
+export function parsePersonasParam(raw, roster) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const available = new Set(roster.filter((r) => r.available).map((r) => r.id));
+  const ids = [];
+  for (const part of raw.split(",")) {
+    const id = part.trim();
+    if (available.has(id) && !ids.includes(id)) ids.push(id);
+    if (ids.length >= PANEL_MAX) break;
+  }
+  return ids.length ? ids : null;
 }
 
 // Default panel: Lynch plus the first other available investor, in roster order.
