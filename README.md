@@ -49,6 +49,10 @@ Vite proxies `/api` to port 8000. Restart FastAPI after changing environment
 variables. Check [investor availability](http://localhost:8000/api/personas) to
 see which indexes the backend recognizes.
 
+On macOS the API limits OpenMP to one thread per operation before loading
+FAISS and PyTorch. This prevents a native crash when both packages load
+their own OpenMP runtimes. It does not limit the number of investors.
+
 ## Data and privacy
 
 - **General chat** sends the question and recent chat history to Groq. It has

@@ -4,10 +4,22 @@ server.py -- FastAPI endpoints for investor research and discussion.
 Run with:  uvicorn server:app --reload --port 8000
 """
 from contextlib import asynccontextmanager
+import os
+import sys
+from typing import Literal
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Literal
 from pydantic import BaseModel, Field
+
+
+# On macOS the FAISS and PyTorch wheels bundle separate libomp runtimes.
+# A Torch worker can enter FAISS's thread-suspension code and segfault the
+# entire API. Set process-wide limits before either runtime is loaded, so
+# they also apply to FastAPI's worker threads, not just the startup thread.
+if sys.platform == "darwin":
+    os.environ["OMP_NUM_THREADS"] = "1"
+    os.environ["OMP_THREAD_LIMIT"] = "1"
 
 
 @asynccontextmanager
