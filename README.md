@@ -63,6 +63,9 @@ see which indexes the backend recognizes.
   [private index guide](PERSONA_INGEST.md) for setup and the local embedding
   model cache. The [source manifest](corpus_sources/MANIFEST.md) contains
   references only. Missing indexes are shown as unavailable.
+  For trusted Q&A indexes built with the Lynch pipeline, set
+  `PERSONA_BACKEND=qa` and point `PERSONA_INDEX_ROOT` at the Q&A release.
+  The default uses passage indexes. Both modes support follow-ups and groups.
 - **Private collections** return retrieved excerpts by default. To enable
   Groq synthesis for these collections, set both `PERSONA_GENERATOR=groq`
   and `PERSONA_ALLOW_REMOTE=1` in the backend shell before starting the

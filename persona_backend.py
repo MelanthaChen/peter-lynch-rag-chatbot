@@ -2,7 +2,8 @@
 
 The server operator sets PERSONA_INDEX_ROOT to a *trusted, private* local build
 directory outside this checkout. No request can set an index path. This module
-never unpickles index files, nor sends source text to a provider by default.
+defaults to passage retrieval and local generation. The optional Q&A backend
+uses the Lynch retriever and must only load trusted, locally built indexes.
 """
 from collections import Counter
 from functools import lru_cache
@@ -67,9 +68,10 @@ def catalog():
     else:
         lynch_ready = all((base/"lynch_rag"/"index"/x).is_file() for x in ARTIFACTS)
     rows = [{"id":"lynch","name":"Peter Lynch","available":lynch_ready}]
+    qa = _qa_mode()
     for pid,(name,_,_) in P.items():
         try:
-            metadata(pid)
+            (qa_metadata if qa else metadata)(pid)
             ready = True
         except PersonaError:
             ready = False
@@ -120,6 +122,8 @@ def materialize(pid, folder, fingerprint):
     return docs,idx,bm25
 
 def candidates(pid, question):
+    if _qa_mode():
+        return _qa_candidates(pid, question)
     import numpy as np
     folder,m = metadata(pid)
     docs,idx,bm25 = materialize(pid,folder,tuple((n,m["sha256"][n]) for n in ARTIFACTS))
@@ -269,6 +273,8 @@ def remote_enabled():
 
 
 def generate(pid,question,docs, *, allow_remote=True):
+    if _qa_mode():
+        return _qa_generate(pid, question, docs, allow_remote=allow_remote)
     # Synthesis is opt-in. Checking citation syntax and word overlap cannot
     # establish factual entailment; by default return a literal passage.
     # Never route private passages to a hosted model merely because a key for
@@ -314,6 +320,8 @@ def ask(pid,question, *, search_query=None, prompt=None, allow_remote=True):
         raise UnknownPersona("Unknown persona.")
     if not isinstance(question,str) or not question.strip() or len(question)>4000:
         raise ValueError("A question of 1–4,000 characters is required.")
+    if _qa_mode():
+        return _ask_qa(pid, prompt or question, search_query=search_query or question, allow_remote=allow_remote)
     metadata(pid)
     query = search_query or question
     try:
@@ -333,4 +341,222 @@ def ask(pid,question, *, search_query=None, prompt=None, allow_remote=True):
                                 "source_url":d["source_url"],"chunk_id":d["chunk_id"],"persona":pid,
                                 "source_author": d.get("source_author"), "attribution": d.get("attribution")}
                                for d in docs]
+    return result
+
+
+# ---------------------------------------------------------------------------
+# QA backend (PERSONA_BACKEND=qa)
+#
+# Alternative serving path for the same six personas: instead of passage
+# chunks, each persona is served from a Lynch-style Q&A corpus (generated
+# from the persona's own writings) through the lynch_rag machinery itself --
+# the same Retriever (hybrid FAISS+BM25+RRF+rerank), the same dense-score
+# abstention gate (lynch_rag config.MIN_DENSE_SCORE, overridable per persona
+# by a calibrated "min_dense_score" in the QA index metadata), and the same
+# generator chain order as Lynch (Groq -> local FLAN-T5 -> extractive).
+#
+# The index layout is unchanged (PERSONA_INDEX_ROOT/<persona>/index), so
+# directory() and its path-safety checks are reused; the metadata contract
+# differs (lynch_rag ingest metadata + persona/backend markers), so QA mode
+# validates with qa_metadata() instead of metadata(). The passage backend
+# remains the default: with PERSONA_BACKEND unset or set to anything else,
+# every public function behaves exactly as before.
+#
+# Privacy posture matches the passage backend: Q&A text is derived from the
+# private corpora, so hosted generation still requires the operator opt-ins
+# PERSONA_GENERATOR in (auto, groq) AND PERSONA_ALLOW_REMOTE=1 AND a
+# GROQ_API_KEY; otherwise the chain runs locally (FLAN, then extractive).
+# ---------------------------------------------------------------------------
+
+def _qa_mode():
+    return os.environ.get("PERSONA_BACKEND", "").strip().lower() == "qa"
+
+
+def qa_metadata(pid):
+    if pid not in P:
+        raise UnknownPersona("Unknown persona.")
+    folder = directory(pid)
+    try:
+        m = json.loads((folder / "metadata.json").read_text(encoding="utf8"))
+        if not (m.get("persona") == pid and m.get("backend") == "qa"
+                and m.get("embedding_model") == MODEL
+                and m.get("embedding_dim") == 384
+                and isinstance(m.get("total_docs"), int) and m["total_docs"] > 0
+                and all((folder / n).is_file() for n in ARTIFACTS)):
+            raise ValueError("incompatible or incomplete")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise PersonaError(f"No compatible local Q&A index is installed for {P[pid][0]}.") from e
+    return folder, m
+
+
+_qa_chain = None
+_qa_retrievers = {}
+
+
+def _qa_load_chain():
+    """lynch_rag's rag_chain module (its config/retriever bindings intact),
+    loaded through chat_backend's sys.modules dance."""
+    global _qa_chain
+    if _qa_chain is None:
+        import chat_backend
+        _qa_chain = chat_backend._load_local_chain()
+    return _qa_chain
+
+
+def _qa_retriever(pid):
+    if pid not in _qa_retrievers:
+        folder, _m = qa_metadata(pid)
+        chain = _qa_load_chain()
+        _qa_retrievers[pid] = chain.Retriever(index_dir=str(folder))
+    return _qa_retrievers[pid]
+
+
+def _qa_floor(meta):
+    floor = meta.get("min_dense_score")
+    if (isinstance(floor, (int, float)) and not isinstance(floor, bool)
+            and -1 <= floor <= 1):
+        return float(floor)
+    return float(_qa_load_chain().config.MIN_DENSE_SCORE)
+
+
+def _qa_candidates(pid, question):
+    if pid not in P:
+        raise UnknownPersona("Unknown persona.")
+    _folder, meta = qa_metadata(pid)
+    retriever = _qa_retriever(pid)
+    results, best_dense, _reranked = retriever.retrieve(question, top_k=5)
+    if not results or best_dense < _qa_floor(meta):
+        return []
+    docs = []
+    for d in results:
+        docs.append({
+            "persona": pid,
+            "question": d["question"],
+            "answer": d["answer"],
+            "label": d["label"],
+            "source_file": d.get("source_file", f"{pid}_qa.csv"),
+            "source_url": None,
+            "chunk_id": f"qa-{d['doc_id']}",
+            "source_author": P[pid][0],
+            "attribution": "qa_corpus",
+            "score": d.get("score"),
+        })
+    return docs
+
+
+def _qa_context_block(docs, clip=None):
+    blocks = []
+    for d in docs:
+        answer = d["answer"] if clip is None else d["answer"][:clip]
+        blocks.append(f"[{d['label']}] Q: {d['question']}\nA: {answer}")
+    return "\n\n".join(blocks)
+
+
+def _qa_prompt(pid, question, docs, clip=None):
+    name, _years, style = P[pid]
+    extra = ""
+    if pid == "livermore":
+        extra = (" The source book is Edwin Lefevre's fictionalised account of "
+                 "Livermore's career; keep that attribution honest and do not "
+                 "present its narrator as Livermore himself.")
+    return (
+        f"You are a chatbot that answers strictly in the spirit of {name}'s "
+        f"investing philosophy, using ONLY the retrieved Q&A context below. "
+        f"{style}{extra} If the context does not answer the question, say you "
+        f"don't have enough grounded information instead of inventing "
+        f"anything. Cite the label of the source material you used, like "
+        f"[{docs[0]['label']}].\n\nContext:\n"
+        f"{_qa_context_block(docs, clip)}\n\nQuestion: {question}\n\n"
+        f"Answer (in the user’s language, grounded only in the context, with the source label cited):"
+    )
+
+
+def _qa_groq_model():
+    return (os.environ.get("PERSONA_GROQ_MODEL") or os.environ.get("GROQ_MODEL")
+            or "openai/gpt-oss-120b")
+
+
+def _qa_gen_groq(pid, question, docs):
+    from groq import Groq  # imported lazily, mirroring lynch_rag.rag_chain
+    client = Groq(api_key=os.environ["GROQ_API_KEY"], timeout=30, max_retries=0)
+    resp = client.chat.completions.create(
+        model=_qa_groq_model(),
+        messages=[{"role": "user", "content": _qa_prompt(pid, question, docs)}],
+        temperature=0.3, max_tokens=1024)
+    return resp.choices[0].message.content.strip()
+
+
+def _qa_gen_flan(pid, question, docs):
+    import torch
+    tok, model = local_generator()
+    prompt = ("Answer the question in a complete paragraph based only on the "
+              f"context, in the voice of {P[pid][0]}.\n\nContext:\n"
+              f"{_qa_context_block(docs, clip=500)}\n\n"
+              f"Question: {question}\n\nAnswer:")
+    inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=1400)
+    with torch.no_grad():
+        out = model.generate(**inputs, max_new_tokens=220, num_beams=4,
+                             min_new_tokens=40, early_stopping=True)
+    return tok.decode(out[0], skip_special_tokens=True).strip()
+
+
+def _qa_gen_extractive(docs):
+    top = docs[0]
+    answer = top["answer"]
+    for other in docs[1:]:
+        if other["label"] == top["label"] and other["answer"][:60] != answer[:60]:
+            first = other["answer"].split(". ")[0].rstrip(".") + "."
+            answer = f"{answer}\n\nRelated point: {first}"
+            break
+    return answer
+
+
+def _qa_generate(pid, question, docs, *, allow_remote=True):
+    """Lynch's chain order (Groq -> FLAN -> extractive) for Q&A docs, with
+    the passage backend's hosted-generation opt-ins kept (see block header).
+    Returns (answer, generator_name), like generate()."""
+    if not docs:
+        return ("The indexed sources do not give enough evidence to answer "
+                "that question.", "abstained")
+    mode = os.environ.get("PERSONA_GENERATOR", "extractive").strip().lower()
+    attempts = []
+    if allow_remote and remote_enabled():
+        attempts.append((f"groq:{_qa_groq_model()}",
+                         lambda: _qa_gen_groq(pid, question, docs)))
+    if mode in ("auto", "flan", "groq"):
+        attempts.append(("flan-t5-base",
+                         lambda: _qa_gen_flan(pid, question, docs)))
+    for name, fn in attempts:
+        try:
+            text = fn()
+            if text:
+                return text, name
+        except Exception:
+            log.info("QA generator unavailable (%s); trying next in chain", name)
+    return _qa_gen_extractive(docs), "extractive"
+
+
+def _ask_qa(pid, question, *, search_query, allow_remote):
+    qa_metadata(pid)
+    try:
+        docs = _qa_candidates(pid, search_query)
+    except PersonaError:
+        raise
+    except Exception as exc:
+        log.warning("QA retrieval unavailable for %s (%s)", pid, type(exc).__name__)
+        raise PersonaError("Local retrieval unavailable; check the locally cached embedding model and rebuilt index.") from exc
+    result = {"persona": pid, "backend": "local-persona-qa", "sources": [],
+              "generator": "abstained",
+              "answer": "The indexed sources do not give enough evidence to answer that question."}
+    if docs:
+        answer, gen = _qa_generate(pid, question, docs, allow_remote=allow_remote)
+        result.update(answer=answer, generator=gen)
+        if gen != "abstained":
+            result["sources"] = [
+                {"content": f"Q: {d['question']}\nA: {d['answer']}",
+                 "source": d["label"], "page": None, "source_url": None,
+                 "chunk_id": d["chunk_id"], "persona": pid,
+                 "source_author": d["source_author"],
+                 "attribution": d["attribution"]}
+                for d in docs]
     return result
