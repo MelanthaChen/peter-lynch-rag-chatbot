@@ -49,7 +49,7 @@ function Welcome({ persona, members, onSample, disabled }) {
       </h1>
       <p className="mt-3 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
         {neutral ? "Ask about investing, company fundamentals or market trends."
-          : group ? "Ask a question or give the group a task. Each investor answers independently, then responds to the others."
+          : group ? "Ask the experts to compare approaches, challenge an assumption or discuss a decision."
           : DESCRIPTIONS[persona]}
       </p>
       {group && <p className="mt-2 text-sm font-medium text-emerald-800 dark:text-emerald-300">{members.map((m) => m.name).join(" · ")}</p>}
@@ -108,7 +108,7 @@ export default function ChatPage() {
   }, [input]);
 
   useLayoutEffect(() => {
-    // A long group response should open at round one, not at its final reply.
+    // Put the start of a long discussion in view.
     lastMessage.current?.scrollIntoView({ block: "start" });
   }, [active?.id, messages.length]);
 

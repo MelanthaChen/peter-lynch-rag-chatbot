@@ -44,7 +44,7 @@ export default function ExpertPicker({ directory, initialGroup, initialIds, onCh
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
             {status === "loading" ? "Checking available investors…" : status === "error"
               ? <button onClick={retry} className="text-rose-600 underline">Couldn’t load investors. Try again</button>
-              : group ? limit < GROUP_MIN ? "At least two investors must be available." : `Choose ${GROUP_MIN}–${limit} investors for two rounds.`
+              : group ? limit < GROUP_MIN ? "At least two investors must be available." : `Choose ${GROUP_MIN}–${limit} investors to discuss your question.`
               : "Choose an investor for a one-on-one chat."}
             {group && limit >= GROUP_MIN && (
               <button onClick={() => { setSelected(selected.length === limit ? [] : available.slice(0, limit)); setFilter("All"); }}
