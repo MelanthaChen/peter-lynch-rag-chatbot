@@ -165,7 +165,8 @@ def _ask_local(question, history=None, *, search_query=None, allow_remote=True):
     }
 
 
-def ask(question, history=None, persona="neutral", *, search_query=None, allow_remote=True):
+def ask(question, history=None, persona="neutral", *, search_query=None, allow_remote=True,
+        search_facets=()):
     """Choose the explicit investor, or an ungrounded general chat when omitted."""
     import persona_backend
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
@@ -187,7 +188,7 @@ def ask(question, history=None, persona="neutral", *, search_query=None, allow_r
         search_query = search_question(question, history, allow_remote=remote)
     if persona == "lynch":
         return _ask_local(question, history, search_query=search_query, allow_remote=allow_remote)
-    return persona_backend.ask(persona, question, search_query=search_query,
+    return persona_backend.ask(persona, question, search_query=search_query, search_facets=search_facets,
                                prompt=_with_context(question, history), allow_remote=allow_remote)
 
 

@@ -130,3 +130,23 @@ test("group chat API posts the selection and question to /api/panel", async () =
     assert.equal(items.filter((i) => i.kind === "turn").length, 4);
   } finally { globalThis.fetch = prev; }
 });
+
+test("saved excerpt-only replies cannot hide the supported opening or contaminate follow-ups", async () => {
+  const { discussionView } = await import("../src/utils/groupChat.js");
+  const { historyFor } = await import("../src/utils/personaChat.js");
+  const result = { turns: [
+    { persona: "lynch", name: "Peter Lynch", round: 1, generator: "groq", answer: "Check earnings." },
+    { persona: "munger", name: "Charlie Munger", round: 1, generator: "abstained", answer: "No evidence." },
+    { persona: "lynch", name: "Peter Lynch", round: 2, generator: "abstained", answer: "No peer." },
+    { persona: "munger", name: "Charlie Munger", round: 2, generator: "extractive", answer: "Compare this passage." },
+  ] };
+  const view = discussionView(result);
+  assert.equal(view.replies.length, 0);
+  assert.deepEqual(view.silent, ["Charlie Munger"]);
+  assert.equal(view.openings.length, 1);
+  assert.deepEqual(historyFor({ persona: "group", messages: [{ role: "assistant", result }] }, "group"),
+    [{ role: "assistant", content: "Peter Lynch (R1): Check earnings." }]);
+  result.turns[3] = { ...result.turns[3], generator: "groq", answer: "Lynch, earnings depend on margins." };
+  assert.equal(discussionView(result).replies.length, 1);
+  assert.deepEqual(discussionView(result).silent, []);
+});

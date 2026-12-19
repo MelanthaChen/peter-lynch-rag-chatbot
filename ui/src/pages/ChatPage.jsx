@@ -167,7 +167,9 @@ export default function ChatPage() {
               <div className="mx-auto max-w-3xl space-y-6 py-6">
                 {messages.map((m, i) => (
                   <div key={`${active.id}:${i}`} ref={i === messages.length - 1 ? lastMessage : undefined} className="scroll-mt-5">
-                    {m.result ? <Discussion result={m.result} /> : <ChatMessage message={m}
+                    {m.result ? <Discussion result={m.result} retryError={m.retryError}
+                      retrying={loading} onRetry={i === messages.length - 1 && messages[i - 1]?.role === "user" && !problem
+                        ? () => send(active, target, messages[i - 1].content, { retry: true }) : null} /> : <ChatMessage message={m}
                       speaker={!neutral && !group && !m.error ? { persona, name: title } : null} />}
                     {m.error && i > 0 && <button className="ml-11 mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
                       onClick={() => { setInput(messages[i - 1].content); textarea.current.focus(); }}>Edit and retry</button>}

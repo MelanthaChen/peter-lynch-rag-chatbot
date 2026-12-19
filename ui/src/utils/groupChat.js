@@ -60,6 +60,21 @@ export const ROUND_TITLES = {
 // rendered as a muted note, never as an error.
 export const isAbstention = (turn) => ["abstained", "grounded-fallback"].includes(turn?.generator);
 
+// Older saved chats may contain "Compare ... with this passage" in round
+// two. A source can support an opening, but it isn't a reply to a peer.
+export const isContribution = (turn) =>
+  !isAbstention(turn) && !(turn.round === 2 && turn.generator === "extractive") && !!turn.answer.trim();
+
+export function discussionView(result) {
+  const messages = threadItems(result).filter((item) => item.kind === "turn");
+  const firstRound = messages.filter((turn) => turn.round === 1);
+  const openings = firstRound.filter(isContribution);
+  const replies = messages.filter((turn) => turn.round === 2 && isContribution(turn));
+  const present = new Set([...openings, ...replies].map((turn) => turn.persona));
+  const silent = firstRound.filter((turn) => !present.has(turn.persona)).map((turn) => turn.name);
+  return { openings, replies, silent };
+}
+
 // Flat render model for the discussion thread: a divider item per round,
 // then that round's turns in order, each carrying everything a chat-message
 // renderer needs (avatar id = persona id, name, sources) plus the muted

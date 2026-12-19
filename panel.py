@@ -86,7 +86,8 @@ def opening_prompt(question):
         "Group discussion opening. Give your own approach to the moderator's topic. "
         "Save comparison and disagreement for the replies to other experts. "
         "Avoid assumptions about the moderator's habits or holdings. "
-        "Keep the opening to a short paragraph.\n"
+        "Use two concise sentences. If evidence covers only part of a compound "
+        "question, answer that part and make the limit clear.\n"
     )
     return framing + truncate(question, 4000 - len(framing))
 
@@ -97,19 +98,20 @@ def round2_request(pid, question, round1_turns):
     peers = [(t["name"], re.sub(r"\[\d+\]", "", t["answer"]).strip())
              for t in round1_turns
              if t["persona"] != pid and t["generator"] not in ABSTENTIONS]
-    opening = next(t["answer"] for t in round1_turns if t["persona"] == pid)
     context = discussion_context(peers)
     prompt = (
         "Group discussion reply. Start by naming another expert listed below and "
-        "identifying one concrete point they made. Then explain where your own "
-        "sources support, qualify or challenge that point. Keep it to a short "
+        "using a key phrase from one concrete point they made. Explain how your own "
+        "sources support, qualify or challenge that point. Give a reason in one short "
         "paragraph. Address the named expert and leave the moderator's own views "
-        "unspecified. Use peer comments as context and cite your own evidence.\n"
+        "unspecified. Combine the peer point and your reason in the same sentence. "
+        "Use peer comments as context and cite your own evidence. Never ask the "
+        "reader to compare passages or invent a disagreement.\n"
         f"Moderator's topic: {truncate(question, 600)}\n"
-        "Other experts' opening views:\n"
+        "Other experts' views:\n"
         f"{context}"
     )
-    return {"context": context, "prompt": prompt, "peers": peers, "opening": opening}
+    return {"context": context, "prompt": prompt, "peers": peers}
 
 
 def source_text(source):
@@ -131,39 +133,46 @@ def grounded_opening(result):
     return {**result, "generator": "extractive", "answer": f"“{quote}” [1]."}
 
 
-def extractive_reply(result, request):
-    """Compare a fresh passage with a peer without fabricating agreement."""
-    choices = []
-    for number, source in enumerate(result.get("sources", []), 1):
-        text = source_text(source)
-        if not text or text[:80] in request["opening"]:
-            continue
-        words = set(persona_backend.tokens(text))
-        for name, argument in request["peers"]:
-            shared = [t for t in key_terms([argument], _name_tokens(), limit=40) if t in words]
-            if shared:
-                choices.append((len(shared), name, text, number))
-    if not choices:
-        return {"answer": "I found no additional passage addressing the other investors’ points.",
-                "sources": [], "generator": "abstained"}
-    _, name, text, number = max(choices, key=lambda item: item[0])
-    return {**result, "generator": "extractive",
-            "answer": f"Compare {name}’s opening with this passage [{number}].\n\n“{truncate(text, 400)}”"}
-
-
 def discussion_reply(result, request):
+    """A quotation by itself cannot respond to someone else's argument."""
     generator = result.get("generator") or ""
-    if generator == "extractive":
-        return extractive_reply(result, request)
     if generator.startswith(("groq", "flan")):
-        for name, _ in request["peers"]:
+        for name, argument in request["peers"]:
             surname = name.split()[-1]
-            if re.search(rf"\b{re.escape(surname)}\b", result["answer"], re.IGNORECASE):
+            answer = result["answer"]
+            named = re.search(rf"\b{re.escape(surname)}\b", answer, re.IGNORECASE)
+            if not named and not any(alias in answer for alias in CHINESE_SURNAMES.get(surname, ())):
+                continue
+            # A name by itself isn't an argument. Ask for an anchor from the
+            # peer's claim in English. Translations may use a different script.
+            if re.search(r"[\u3400-\u9fff]", answer + argument):
                 return result
-            if any(alias in result["answer"] for alias in CHINESE_SURNAMES.get(surname, ())):
+            terms = key_terms([argument], _name_tokens(), limit=40)
+            if set(terms).intersection(persona_backend.tokens(answer)):
                 return result
-        return extractive_reply(result, request)
-    return result
+    elif generator != "extractive":
+        return result
+    return {"answer": "No supported response to another investor’s point.",
+            "sources": [], "generator": "abstained"}
+
+
+def search_facets(pid, topic):
+    """Map common group topics to the vocabulary of the indexed talks."""
+    if pid != "munger":
+        return ()
+    buying = (re.search(r"\b(?:buy(?:ing)?|purchas(?:e|ing)|entry)\b", topic, re.I)
+              and re.search(r"\b(?:stocks?|shares?|equities)\b", topic, re.I)
+              or re.search(r"买入?股票|股票.{0,8}买|買入?股票|股票.{0,8}買", topic))
+    downturn = DOWNTURN.search(topic) or re.search(r"股市下跌|市场下跌|熊市|股災|股灾", topic)
+    risk = re.search(r"\b(?:risk|risks|diversification|sizing)\b|风险|風險", topic, re.I)
+    facets = []
+    if buying or downturn:
+        facets.append(("long term business returns stock price", {"stock", "business", "return"}))
+    if buying and not downturn:
+        facets.append(("stock price business quality bargain", {"bargain", "value"}))
+    if downturn or (buying and risk):
+        facets.insert(0, ("investment volatility mispriced bet", {"mispriced", "diversified"}))
+    return facets
 
 
 class BackendResponder:
@@ -182,13 +191,17 @@ class BackendResponder:
     def search_query(self):
         return chat_backend.search_question(self.question, self.history, group=True, allow_remote=self.remote)
 
-    def with_topic_retry(self, reply, *queries):
+    def facets(self, pid):
+        # Peer vocabulary must never change which user topic is being answered.
+        return search_facets(pid, f"{self.question} {self.search_query}")
+
+    def with_topic_retry(self, reply, *queries, facets=()):
         # A synonym can match a passage that the original literal wording misses.
         # The full user question stays in the generation prompt on every attempt.
         if DOWNTURN.search(self.search_query) or DOWNTURN.search(self.question):
             queries += (DOWNTURN_QUERY,)
-        for query in dict.fromkeys(queries):
-            result = reply(query)
+        for index, query in enumerate(dict.fromkeys(queries)):
+            result = reply(query, facets if index == 0 else ())
             if result.get("generator") not in ABSTENTIONS:
                 return result
         return result
@@ -202,24 +215,23 @@ class BackendResponder:
             history = [m for m in history if m["role"] == "user"]
         prompt = opening_prompt(question)
 
-        def reply(search_query):
-            result = chat_backend.ask(prompt, history, persona=pid, search_query=search_query)
+        def reply(search_query, facets):
+            result = chat_backend.ask(prompt, history, persona=pid, search_query=search_query,
+                                      search_facets=facets)
             return grounded_opening(result)
 
-        return self.with_topic_retry(reply, self.search_query)
+        return self.with_topic_retry(reply, self.search_query, facets=self.facets(pid))
 
     def round2(self, pid, question, request):
-        if not request["peers"]:
-            return {"answer": "There was no supported opening argument from another investor to address.",
-                    "sources": [], "generator": "abstained"}
         query = retrieval_query(self.search_query, [text for _, text in request["peers"]])
 
-        def reply(search_query):
+        def reply(search_query, facets):
             result = chat_backend.ask(request["prompt"], self.history, persona=pid,
-                                      search_query=search_query, allow_remote=self.remote)
+                                      search_query=search_query, allow_remote=self.remote,
+                                      search_facets=facets)
             return discussion_reply(result, request)
 
-        return self.with_topic_retry(reply, query, self.search_query)
+        return self.with_topic_retry(reply, query, self.search_query, facets=self.facets(pid))
 
 
 def _turn(pid, round_no, result):
@@ -266,12 +278,25 @@ def run_panel(personas, question, responder=None, *, history=None):
     opening = list(turns)
     if len(opening) < MIN_PARTICIPANTS:
         return response
-    for turn in opening:
-        pid = turn["persona"]
-        request = round2_request(pid, question, opening)
+    def respond(pid, views):
+        request = round2_request(pid, question, views)
+        if not request["peers"]:
+            return
         try:
             turns.append(_turn(pid, 2, responder.round2(pid, question, request)))
         except Exception:
             log.warning("Discussion reply failed for %s", pid, exc_info=True)
+
+    # If only one opening is usable, give the others a chance to engage
+    # with it first. The original speaker can then answer a genuine reply.
+    supported = [t for t in opening if t["generator"] not in ABSTENTIONS]
+    if not supported:
+        return response
+    deferred = supported[0]["persona"] if len(supported) == 1 else None
+    for turn in opening:
+        if turn["persona"] != deferred:
+            respond(turn["persona"], opening)
+    if deferred:
+        respond(deferred, [t for t in turns if t["round"] == 2 and t["generator"] != "extractive"])
 
     return response

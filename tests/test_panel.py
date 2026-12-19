@@ -155,20 +155,28 @@ class TextHelpers(unittest.TestCase):
         self.assertNotIn("[1]", request["prompt"])
         self.assertLessEqual(len(request["context"]), panel.CONTEXT_CHARS)
 
-    def test_extractive_reply_links_another_passage_to_the_most_relevant_peer(self):
-        request = {"peers": [("First", "Buy when prices fall."), ("Second", "Review cash flow.")],
-                   "opening": "Earlier evidence."}
-        result = {"generator": "extractive", "sources": [
-            {"content": "Earlier evidence."},
-            {"content": "Q: What to check?\nA: Cash flow and debt."}
-        ]}
-        reply = panel.extractive_reply(result, request)
-        self.assertIn("Second", reply["answer"])
-        self.assertIn("[2]", reply["answer"])
-        self.assertIn("Cash flow and debt.", reply["answer"])
-        self.assertNotIn("Q:", reply["answer"])
-        result["sources"].pop()
-        self.assertEqual(panel.extractive_reply(result, request)["generator"], "abstained")
+    def test_source_excerpt_cannot_pass_as_a_response_even_with_shared_terms(self):
+        request = {"peers": [("Peter Lynch", "Review the market price and cash flow.")]}
+        result = {"generator": "extractive", "answer": "Market price and cash flow.",
+                  "sources": [{"content": "Market price and cash flow."}]}
+        reply = panel.discussion_reply(result, request)
+        self.assertEqual(reply["generator"], "abstained")
+        self.assertEqual(reply["sources"], [])
+        self.assertNotIn("Compare", reply["answer"])
+
+    def test_buying_and_risk_have_distinct_anchored_sources(self):
+        question = "Discuss when to buy a stock and how to manage risk."
+        facets = panel.search_facets("munger", question)
+        self.assertEqual(len(facets), 3)
+        self.assertFalse(panel.search_facets("munger", "How do incentives affect decisions?"))
+        self.assertFalse(panel.search_facets("buffett", question))
+        noise = {"chunk_id": "0", "answer": "The market sets the price."}
+        relevant = [{"chunk_id": str(i), "answer": " ".join(sorted(words))}
+                    for i, (_, words) in enumerate(facets, 1)]
+        with patch.object(p, "candidates", return_value=[noise, *relevant]):
+            docs = p.discussion_candidates("munger", question, facets)
+        self.assertEqual([d["chunk_id"] for d in docs], ["1", "2", "3"])
+        self.assertNotIn("focus_query", relevant[0])
 
     def test_retrieval_query_adds_few_terms_and_skips_names_and_stopwords(self):
         q = panel.retrieval_query("What is value?",
@@ -268,6 +276,30 @@ class GroupRouting(unittest.TestCase):
         self.assertEqual(retry.args[0], first.args[0])
         self.assertEqual(retry.kwargs["search_query"], panel.DOWNTURN_QUERY)
         self.assertEqual(other.kwargs["search_query"], "What is a moat?")
+
+    def test_recovered_speaker_can_receive_a_response_after_missing_the_opening(self):
+        miss = {"answer": "No evidence.", "generator": "abstained"}
+        lynch = {"answer": "Look for an attractive price.", "generator": "groq"}
+        munger = {"answer": "Lynch, price depends on business quality [1].", "generator": "groq"}
+        reply = {"answer": "Munger, I judge business quality by earnings.", "generator": "groq"}
+        with patch.object(p, "catalog", return_value=self.roster), \
+             patch.object(p, "remote_enabled", return_value=False), \
+             patch.object(chat_backend, "ask", side_effect=[lynch, miss, munger, reply]) as ask:
+            response = panel.run_panel(["lynch", "munger"], "Discuss when to buy a stock and how to manage risk.")
+        self.assertEqual([t["persona"] for t in response["turns"]], ["lynch", "munger", "munger", "lynch"])
+        self.assertIn("Charlie Munger: Lynch, price depends", ask.call_args.args[0])
+        self.assertNotIn("[1]", ask.call_args.args[0])
+        self.assertTrue(ask.call_args_list[1].kwargs["search_facets"])
+        self.assertEqual(ask.call_args_list[1].kwargs["search_facets"], ask.call_args_list[2].kwargs["search_facets"])
+
+    def test_no_peer_means_no_empty_reply_or_self_response(self):
+        miss = {"answer": "No evidence.", "generator": "abstained"}
+        with patch.object(p, "catalog", return_value=self.roster), \
+             patch.object(p, "remote_enabled", return_value=False), \
+             patch.object(chat_backend, "ask", return_value=miss) as ask:
+            response = panel.run_panel(["lynch", "munger"], "Discuss risk.")
+        self.assertEqual(ask.call_count, 2)
+        self.assertEqual([t["round"] for t in response["turns"]], [1, 1])
 
     def test_round_two_rejects_a_generic_answer_without_a_peer_connection(self):
         request = {"peers": [("Warren Buffett", "Look at cash flow.")], "opening": "Earlier evidence."}

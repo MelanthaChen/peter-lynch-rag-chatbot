@@ -1,3 +1,5 @@
+import { isContribution } from "./groupChat.js";
+
 export const NEUTRAL = "neutral";
 export const GROUP = "group";
 
@@ -27,7 +29,7 @@ export function chatTarget(params, active) {
 }
 
 function groupSummary(result) {
-  const turns = result.turns.filter((t) => !["abstained", "grounded-fallback"].includes(t.generator));
+  const turns = result.turns.filter(isContribution);
   const budget = Math.max(40, Math.floor(1450 / Math.max(1, turns.length)) - 24);
   return turns.map((t) => `${t.name} (R${t.round}): ${t.answer.slice(0, budget)}`).join("\n");
 }

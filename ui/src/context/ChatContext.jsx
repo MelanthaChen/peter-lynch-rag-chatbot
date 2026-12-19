@@ -48,16 +48,24 @@ export function ChatProvider({ children }) {
     }
   }, [chats]);
 
-  function send(active, target, question) {
+  function send(active, target, question, { retry = false } = {}) {
     const id = active?.id ?? (crypto.randomUUID?.() || Date.now().toString(36));
     if (inFlight.current.has(id)) return;
     inFlight.current.add(id);
     setPending(new Set(inFlight.current));
     const chat = active || { id, ...target, title: question.slice(0, 60), messages: [], createdAt: Date.now() };
-    const history = historyFor(active, target.persona);
+    const history = historyFor(retry ? { ...chat, messages: chat.messages.slice(0, -2) } : active, target.persona);
     const user = { role: "user", content: question };
-    setChats((prev) => [{ ...chat, messages: [...chat.messages, user] }, ...prev.filter((c) => c.id !== id)]);
-    const append = (reply) => setChats((prev) => addToChat(prev, id, target.persona, reply));
+    if (!retry) setChats((prev) => [{ ...chat, messages: [...chat.messages, user] }, ...prev.filter((c) => c.id !== id)]);
+    // Keep the previous answer visible until its replacement succeeds.
+    const append = (reply) => setChats((prev) => {
+      if (!retry) return addToChat(prev, id, target.persona, reply);
+      return prev.map((c) => {
+        if (c.id !== id) return c;
+        const last = reply.error ? { ...c.messages.at(-1), retryError: reply.content } : reply;
+        return { ...c, messages: [...c.messages.slice(0, -1), last] };
+      });
+    });
     getReply(target, question, history).then(append).catch((e) => {
       append({ role: "assistant", content: e.message, error: true });
     }).finally(() => {

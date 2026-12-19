@@ -202,6 +202,7 @@ def candidates(pid, question):
 EXCERPT_STOP = STOP | set("a an and or but if then else when while of at by for with about against between into through during before after above below to from up down in out on off over under again further once here there all any both each few more most other some such no nor not only own same so than too very can will just should now i me my we our you he him his she her it its they them their this that these those am is are was were be been being have has had having do does did doing as".split())
 
 def excerpt(doc,q):
+    q = doc.get("focus_query") or q
     terms={t for t in tokens(q) if t not in EXCERPT_STOP}
     sentences=re.split(r"(?<=[.!?])\s+|\n+",doc["answer"].strip())
     def rank(s):
@@ -315,7 +316,22 @@ def generate(pid,question,docs, *, allow_remote=True):
             log.info("Persona generator unavailable (%s); trying local fallback",gen)
     return "Closest passage in this source: “"+excerpt(docs[0],question)+"” [1].", "extractive"
 
-def ask(pid,question, *, search_query=None, prompt=None, allow_remote=True):
+def discussion_candidates(pid, query, facets):
+    """Keep one independently retrieved passage per aspect of the topic.
+
+    A hit on a generic word such as 'stock' alone can't satisfy a facet.
+    Leave the cached index records untouched, including their provenance.
+    """
+    selected = {}
+    for search, anchors in facets:
+        for doc in candidates(pid, search):
+            if anchors.issubset(tokens(doc["answer"])):
+                selected.setdefault(doc["chunk_id"], {**doc, "focus_query": search})
+                break
+    return list(selected.values()) if selected else candidates(pid, query)
+
+
+def ask(pid,question, *, search_query=None, prompt=None, allow_remote=True, search_facets=()):
     if pid not in P:
         raise UnknownPersona("Unknown persona.")
     if not isinstance(question,str) or not question.strip() or len(question)>4000:
@@ -325,7 +341,7 @@ def ask(pid,question, *, search_query=None, prompt=None, allow_remote=True):
     metadata(pid)
     query = search_query or question
     try:
-        docs=candidates(pid,query)
+        docs=discussion_candidates(pid,query,search_facets)
     except PersonaError:
         raise
     except Exception as exc:
