@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { ArrowRight, ArrowUp, ChevronDown, Loader2, PanelLeft, Plus, Users } from "lucide-react";
+import { ArrowRight, ArrowUp, Loader2, PanelLeft, Plus, Users } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Logo from "../components/Logo";
 import Avatar from "../components/Avatar";
@@ -34,7 +34,7 @@ const STARTERS = {
   livermore: ["Why is sitting tight so important in speculation?", "How should a speculator handle losses?"],
 };
 
-function Welcome({ persona, members, onChoose, onSample, disabled }) {
+function Welcome({ persona, members, onSample, disabled }) {
   const neutral = persona === NEUTRAL;
   const group = persona === GROUP;
   return (
@@ -48,16 +48,11 @@ function Welcome({ persona, members, onChoose, onSample, disabled }) {
         {neutral ? "What would you like to explore?" : group ? "Start a group discussion" : `Ask ${members[0]?.name || "an expert"}`}
       </h1>
       <p className="mt-3 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
-        {neutral ? "Get a neutral answer to an investing question, or choose an expert to explore a particular approach."
+        {neutral ? "Ask about investing, company fundamentals or market trends."
           : group ? "Ask a question or give the group a task. Each investor answers independently, then responds to the others."
           : DESCRIPTIONS[persona]}
       </p>
       {group && <p className="mt-2 text-sm font-medium text-emerald-800 dark:text-emerald-300">{members.map((m) => m.name).join(" · ")}</p>}
-      {neutral && (
-        <button onClick={onChoose} className="mt-4 flex items-center gap-2 rounded-full border border-emerald-700/25 bg-emerald-50/60 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-          <Users size={16} /> Choose experts <ChevronDown size={14} />
-        </button>
-      )}
       <div className="mt-7 w-full max-w-[490px] space-y-2 text-left">
         {(STARTERS[persona] || []).map((q) => (
           <button key={q} disabled={disabled} onClick={() => onSample(q)}
@@ -144,7 +139,7 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-slate-50 dark:bg-[#0b1410]">
-      <Navbar group={group || groupPicker} />
+      <Navbar />
       <div className="relative flex min-h-0 flex-1">
         {drawer && <button onClick={() => setDrawer(false)} aria-label="Dismiss sidebar" className="absolute inset-0 z-20 bg-slate-950/30 md:hidden" />}
         <ChatSidebar activeId={active?.id} onChat={(id) => setParams(id ? { chat: id } : {})} onChoose={choose}
@@ -154,11 +149,11 @@ export default function ChatPage() {
           <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-slate-200/90 bg-white/80 px-3 sm:px-5 dark:border-slate-800 dark:bg-[#0d1916]">
             <button aria-label="Show sidebar" onClick={() => { setSidebar(true); setDrawer(!window.matchMedia("(min-width: 768px)").matches); }}
               className={`rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 ${sidebar ? "md:hidden" : ""}`}><PanelLeft size={19} /></button>
-            <button onClick={choose} className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+            <div className="flex min-w-0 items-center gap-2 px-2 py-1.5 text-sm font-semibold">
               {!neutral && (group ? <Users size={17} /> : members[0] && <Avatar id={persona} name={title} size={24} />)}
-              <span className="truncate">{title}</span><ChevronDown size={15} className="shrink-0 text-slate-400" />
-            </button>
-            <div className="ml-auto flex shrink-0 items-center gap-2 md:hidden">
+              <span className="truncate">{title}</span>
+            </div>
+            <div className={`ml-auto shrink-0 items-center gap-2 ${drawer ? "hidden" : "flex"} ${sidebar ? "md:hidden" : "md:flex"}`}>
               <button aria-label="New chat" onClick={() => setParams({})} className="rounded-lg p-1.5"><Plus size={18} /></button>
               <button onClick={choose} className="rounded-lg bg-emerald-700 px-2.5 py-2 text-xs font-semibold text-white">Ask Expert</button>
             </div>
@@ -166,7 +161,7 @@ export default function ChatPage() {
           <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
             {!messages.length ? (
               <div className="flex min-h-full items-center">
-                <Welcome persona={persona} members={members} onChoose={choose} disabled={!!problem} onSample={submit} />
+                <Welcome persona={persona} members={members} disabled={!!problem} onSample={submit} />
               </div>
             ) : (
               <div className="mx-auto max-w-3xl space-y-6 py-6">

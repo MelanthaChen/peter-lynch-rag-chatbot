@@ -1,17 +1,16 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Home, MessageSquare, Users, Table2, ScatterChart, Sun, Moon, Menu, X } from "lucide-react";
+import { Home, MessageSquare, Table2, ScatterChart, Sun, Moon, Menu, X } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { NAVBAR_LINKS } from "../utils/navigation";
 import Logo from "./Logo";
 
-const icons = { "/": Home, "/chat": MessageSquare, "/group-chat": Users, "/dashboard": Table2, "/long-short": ScatterChart };
+const icons = { "/": Home, "/chat": MessageSquare, "/dashboard": Table2, "/long-short": ScatterChart };
 
-export default function Navbar({ group = false }) {
+export default function Navbar() {
   const { dark, toggle } = useTheme();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const current = group ? "/group-chat" : pathname;
   return (
     <header className="sticky top-0 z-40 shrink-0 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl dark:border-slate-800 dark:bg-[#0b1410]/95"
       onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
@@ -26,8 +25,8 @@ export default function Navbar({ group = false }) {
           {NAVBAR_LINKS.map(({ to, label }) => {
             const Icon = icons[to];
             return (
-              <Link key={to} to={to} onClick={() => setOpen(false)} aria-current={current === to ? "page" : undefined}
-                className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${current === to
+              <Link key={to} to={to} onClick={() => setOpen(false)} aria-current={pathname === to ? "page" : undefined}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${pathname === to
                   ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-400"
                   : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"}`}>
                 <Icon size={16} /> {label}

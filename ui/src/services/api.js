@@ -7,11 +7,17 @@ async function request(path, options = {}) {
   });
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
+    const content = await res.text();
     try {
-      const body = await res.json();
+      const body = JSON.parse(content);
       if (body?.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
     } catch {
-      /* response was not JSON */
+      // Vite returns an empty 500 when it cannot reach the local API.
+      if (res.status === 500 && !content.trim()) {
+        detail = "Can’t reach the backend. Make sure the API server is running on port 8000, then try again.";
+      } else if (res.status >= 500) {
+        detail = `The server couldn’t finish this request (${res.status}). Please try again.`;
+      }
     }
     const err = new Error(detail);
     err.status = res.status;

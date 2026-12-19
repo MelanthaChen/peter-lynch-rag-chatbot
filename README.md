@@ -10,10 +10,11 @@ on the same decision. All expert replies are AI simulations.
 | --- | --- |
 | **Ask Expert** → `/chat` | A new, neutral conversation. **New chat** also starts here. |
 | **Investor portrait** → e.g. `/chat?persona=buffett` | A one-on-one conversation grounded in that investor's own collection. |
-| **Group Chat** → `/group-chat` | A picker for 2–7 available investors. The old `/panel` link opens the same picker. |
+| **Discussion topic** | A suggested group and an editable question. |
 
-Inside chat, use **Ask Expert** below **New chat** to pick an individual or a
-group. Send a question or an instruction such as “Debate when a low P/E might
+Inside chat, use **Ask Expert** below **New chat** to pick one investor or
+choose **Group Chat** for 2–7 investors. The existing `/group-chat` and
+`/panel` links still open the group picker. Send a question or an instruction such as “Debate when a low P/E might
 signal a value trap.” Each investor answers independently, then responds to
 the others using evidence from their own collection. Follow-ups start another
 two rounds with recent conversation context.

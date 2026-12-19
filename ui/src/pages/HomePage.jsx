@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, ArrowRight, MessageSquare, Users, Table2, ScatterChart } from "lucide-react";
+import { ArrowUpRight, ArrowRight, MessageSquare, Table2, ScatterChart } from "lucide-react";
 import { Card } from "../components/Card";
 import { usePortfolio } from "../context/PortfolioContext";
 import { fetchDashboard } from "../services/api";
@@ -46,9 +46,6 @@ function Hero({ roster, status, retry }) {
         <div className="mt-7 flex flex-wrap gap-3">
           <Link to="/chat" className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-50 sm:px-5">
             <MessageSquare size={17} /> Ask Expert
-          </Link>
-          <Link to="/group-chat" className="flex items-center gap-2 rounded-xl border border-emerald-100/40 px-4 py-3 text-sm font-semibold transition-colors hover:bg-white/10 sm:px-5">
-            <Users size={17} /> Group Chat
           </Link>
         </div>
       </div>
@@ -107,12 +104,7 @@ export default function HomePage() {
         <LiveTape {...live} />
       </div>
       <section>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Start a discussion</h2>
-          <Link to="/group-chat" className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            Build your own group <ArrowRight size={15} />
-          </Link>
-        </div>
+        <h2 className="mb-4 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Start a discussion</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {TOPICS.map((topic) => <TopicCard key={topic.title} topic={topic} roster={directory.roster} />)}
         </div>
