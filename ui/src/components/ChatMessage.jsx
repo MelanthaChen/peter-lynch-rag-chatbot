@@ -6,27 +6,77 @@ import Avatar from "./Avatar";
 import { sourceLink } from "../utils/personaChat";
 import { formatValue } from "../utils/format";
 
-// Renders **bold**, line breaks and [n] citation markers in an answer.
+function InlineText({ text, onCite }) {
+  return text.split(/(\*\*[^*]+\*\*|\[\d+\])/g).map((part, i) => {
+    if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    const m = part.match(/^\[(\d+)\]$/);
+    if (!m || !onCite) return part;
+    return (
+      <button
+        key={i}
+        onClick={() => onCite(Number(m[1]))}
+        className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-emerald-100 px-1 align-super text-[10px] font-semibold text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
+      >
+        {m[1]}
+      </button>
+    );
+  });
+}
+
+function tableCells(line) {
+  return line.trim().replace(/^\||(?<!\\)\|$/g, "").split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replace(/\\\|/g, "|"));
+}
+
+function AnswerTable({ columns, rows, onCite }) {
+  return (
+    <div className="my-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700"
+      role="region" aria-label="Table in answer" tabIndex={0}>
+      <table className="w-full min-w-[20rem] border-collapse text-left">
+        <thead className="bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100">
+          <tr>
+            {columns.map((cell, i) => (
+              <th key={i} scope="col" className="px-3 py-2 font-semibold"><InlineText text={cell} onCite={onCite} /></th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i} className="border-t border-slate-200 align-top dark:border-slate-700">
+              {row.map((cell, j) => (
+                <td key={j} className="px-3 py-2"><InlineText text={cell} onCite={onCite} /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function RichText({ text, onCite }) {
-  return text.split("\n").map((line, li) => (
-    <p key={li} className={line.trim() ? "" : "h-2"}>
-      {line.split(/(\*\*[^*]+\*\*|\[\d+\])/g).map((part, i) => {
-        if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
-        const m = part.match(/^\[(\d+)\]$/);
-        if (m && onCite)
-          return (
-            <button
-              key={i}
-              onClick={() => onCite(Number(m[1]))}
-              className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-emerald-100 px-1 align-super text-[10px] font-semibold text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
-            >
-              {m[1]}
-            </button>
-          );
-        return part;
-      })}
-    </p>
-  ));
+  const lines = text.split("\n");
+  const blocks = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const columns = tableCells(line);
+    const divider = tableCells(lines[i + 1] ?? "");
+    if (columns.length > 1 && columns.length === divider.length && divider.every((cell) => /^:?-{3,}:?$/.test(cell))) {
+      const rows = [];
+      let next = i + 2;
+      while (next < lines.length) {
+        const row = tableCells(lines[next]);
+        if (row.length !== columns.length) break;
+        rows.push(row);
+        next += 1;
+      }
+      blocks.push(<AnswerTable key={i} columns={columns} rows={rows} onCite={onCite} />);
+      i = next - 1;
+    } else {
+      blocks.push(<p key={i} className={line.trim() ? "" : "h-2"}><InlineText text={line} onCite={onCite} /></p>);
+    }
+  }
+  return blocks;
 }
 
 const STOCK_FIELDS = [

@@ -67,7 +67,8 @@ class Orchestration(unittest.TestCase):
         self.assertIn("Peter Lynch: lynch first answer", ctx)
         self.assertNotIn("buffett first answer", ctx)
         prompt = fake.r2_requests["buffett"]["prompt"]
-        self.assertIn("Panel discussion", prompt)
+        self.assertIn("Group discussion reply", prompt)
+        self.assertIn("leave the moderator's own views unspecified", prompt)
         self.assertIn("graham first answer", prompt)
 
     def test_unknown_and_unavailable_are_reported_never_substituted(self):
@@ -252,6 +253,38 @@ class GroupRouting(unittest.TestCase):
         self.assertEqual(ask.call_args_list[3].kwargs["search_query"], "Discuss risk.")
         self.assertEqual(ask.call_args_list[2].args[0], ask.call_args_list[3].args[0])
         self.assertEqual(response["turns"][2]["answer"], answer["answer"])
+
+    def test_downturn_rephrasing_keeps_generation_prompt_and_other_topics_intact(self):
+        question = "Compare your approaches to a falling market. Where do you disagree?"
+        miss = {"answer": "Insufficient evidence.", "generator": "abstained"}
+        hit = {"answer": "Consider price volatility.", "generator": "extractive"}
+        with patch.object(p, "catalog", return_value=self.roster), \
+             patch.object(p, "remote_enabled", return_value=False), \
+             patch.object(chat_backend, "ask", side_effect=[miss, hit, miss]) as ask:
+            self.assertEqual(panel.BackendResponder(question, []).round1("munger", question), hit)
+            self.assertEqual(panel.BackendResponder("What is a moat?", []).round1("munger", "What is a moat?"), miss)
+        first, retry, other = ask.call_args_list
+        self.assertIn(question, first.args[0])
+        self.assertEqual(retry.args[0], first.args[0])
+        self.assertEqual(retry.kwargs["search_query"], panel.DOWNTURN_QUERY)
+        self.assertEqual(other.kwargs["search_query"], "What is a moat?")
+
+    def test_round_two_rejects_a_generic_answer_without_a_peer_connection(self):
+        request = {"peers": [("Warren Buffett", "Look at cash flow.")], "opening": "Earlier evidence."}
+        unrelated = {"answer": "Here is what you would do.", "generator": "groq",
+                     "sources": [{"content": "Watch inflation."}]}
+        self.assertEqual(panel.discussion_reply(unrelated, request)["generator"], "abstained")
+        named = {**unrelated, "answer": "Buffett's point on cash flow raises a related question."}
+        self.assertEqual(panel.discussion_reply(named, request), named)
+        translated = {**named, "answer": "巴菲特提到的现金流也影响估值。"}
+        self.assertEqual(panel.discussion_reply(translated, request), translated)
+
+    def test_opening_falls_back_when_local_model_echoes_instructions(self):
+        result = {"generator": "flan-t5-base", "answer": "Give the moderator's point of view.",
+                  "sources": [{"content": "Q: What to check?\nA: Compare earnings and debt."}]}
+        grounded = panel.grounded_opening(result)
+        self.assertEqual(grounded["generator"], "extractive")
+        self.assertEqual(grounded["answer"], "“Compare earnings and debt.” [1].")
 
 
 class SyntheticIndexIntegration(unittest.TestCase):
