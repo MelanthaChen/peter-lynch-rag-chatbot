@@ -9,7 +9,7 @@ import { useRotate } from "../../hooks/useMotion";
 // Cyclicals and turnarounds share the "earnings falling" bucket: one year of data can't tell them apart.
 const CATEGORIES = [
   { icon: Sprout, name: "Slow growers", growth: "2–4% / yr", line: "Mature giants. Owned for the dividend.", match: (c) => c.startsWith("slow grower") },
-  { icon: Building2, name: "Stalwarts", growth: "10–12% / yr", line: "Downturn protection. Sell after a 30–50% gain.", match: (c) => c.startsWith("stalwart") },
+  { icon: Building2, name: "Stalwarts", growth: "10–12% / yr", line: "Established businesses with moderate earnings growth.", match: (c) => c.startsWith("stalwart") },
   { icon: Rocket, name: "Fast growers", growth: "20–25%+ / yr", line: "Where ten-baggers come from.", match: (c) => c.startsWith("fast grower") },
   { icon: RefreshCw, name: "Cyclicals", growth: "Rise & fall", line: "Timing the cycle is everything.", match: (c) => c.includes("earnings falling") },
   { icon: LifeBuoy, name: "Turnarounds", growth: "Recovery", line: "Battered firms that can bounce back fast.", match: (c) => c.includes("earnings falling") },
@@ -27,8 +27,11 @@ export default function CategoryExplorer({ status, records }) {
     <section>
       <Reveal>
         <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          Lynch's six kinds of stock
+          Peter Lynch’s six stock categories
         </h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          These estimates use a single year of data. Falling earnings alone can point to either a cyclical business or a potential turnaround.
+        </p>
       </Reveal>
 
       <Reveal delay={100} className="mt-4">

@@ -86,8 +86,8 @@ export default function LongShortPage() {
     <div className="mx-auto max-w-7xl px-6 py-8">
       <PageHeader
         icon={ScatterIcon}
-        title="Value-Quality Clustering: Long / Short"
-        subtitle="K-means groups the selected stocks by how cheap they are (value) and how strong the business is (quality). The best cluster is the long list, the worst is the short list."
+        title="Long / Short Stock Screener"
+        subtitle="Explore how stocks group together based on financial data. Compare each company’s valuation and business quality with the rest of your selection."
       />
 
       <StockSelector />
@@ -101,8 +101,8 @@ export default function LongShortPage() {
               onChange={(e) => setMode(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
             >
-              <option value="professor">Default (all financial data, one run)</option>
-              <option value="ratios">Ratio mode (value & quality ratios, 50-run consensus)</option>
+              <option value="professor">Financial data · single run</option>
+              <option value="ratios">Value and quality · 50 runs</option>
             </select>
           </label>
           <label className="text-sm">
@@ -129,12 +129,13 @@ export default function LongShortPage() {
           </button>
         </div>
         {tickers.length < 4 && <p className="mt-3 text-xs text-amber-600">Select at least 4 stocks.</p>}
-        {mode === "professor" && (
-          <p className="mt-3 text-xs text-slate-500">
-            Faithful reproduction of the notebook: MinMax-scaled raw columns, KMeans(4, random_state=100), cluster 3 = long and
-            cluster 2 = short. Cluster numbers are arbitrary, so these labels only hold for that exact run.
-          </p>
-        )}
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          {mode === "ratios"
+            ? "A stock must qualify in at least 30 of 50 runs to appear on a list. The quality floor applies to long candidates."
+            : k < 4
+              ? "With fewer than four clusters, all stocks are neutral in single-run mode."
+              : "Single-run mode labels cluster 3 long and cluster 2 short by convention. Cluster numbers can change when you change the stock list."}
+        </p>
       </Card>
 
       {error && <div className="mt-5"><ErrorBox>Clustering failed: {error}</ErrorBox></div>}
@@ -144,12 +145,12 @@ export default function LongShortPage() {
         <div className="mt-6 space-y-6 animate-fade-in">
           <div className="grid gap-5 md:grid-cols-2">
             <PickList
-              title="Long recommendations" icon={TrendingUp} role="LONG" freqKey="long_freq"
+              title="Long candidates" icon={TrendingUp} role="LONG" freqKey="long_freq"
               tickers={res.long} points={res.points}
               tone="border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
             />
             <PickList
-              title="Short recommendations" icon={TrendingDown} role="SHORT" freqKey="short_freq"
+              title="Short candidates" icon={TrendingDown} role="SHORT" freqKey="short_freq"
               tickers={res.short} points={res.points}
               tone="border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
             />
@@ -202,7 +203,7 @@ export default function LongShortPage() {
           </Card>
 
           <div className="grid gap-5 lg:grid-cols-3">
-            <Card className="overflow-hidden lg:col-span-2">
+            <Card className="overflow-x-auto lg:col-span-2">
               <h3 className="border-b border-slate-200 px-5 py-3 text-sm font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
                 Cluster summary {res.mode === "ratios" && <span className="font-normal text-slate-400">(first run)</span>}
               </h3>
@@ -254,7 +255,7 @@ export default function LongShortPage() {
               </div>
             </Card>
           )}
-          <p className="text-center text-xs text-slate-400">A screening exercise for the course, not investment advice.</p>
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">These lists are for research only. Results depend on the selected stocks and method.</p>
         </div>
       )}
     </div>

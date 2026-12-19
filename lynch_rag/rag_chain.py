@@ -39,13 +39,13 @@ def _context_block(results, clip=None):
 def _prompt(question, results, clip=None):
     return (f"{config.PERSONA}\n\nContext:\n{_context_block(results, clip)}\n\n"
             f"Question: {question}\n\nAnswer (in Peter Lynch's voice, grounded "
-            f"only in the context, with the source label cited):")
+            "only in the context, in the user's language, with the source label cited):")
 
 
 # --- generators ---------------------------------------------------------------
 def _gen_groq(question, results):
     from groq import Groq  # imported lazily; package only needed on this path
-    client = Groq(api_key=os.environ["GROQ_API_KEY"])
+    client = Groq(api_key=os.environ["GROQ_API_KEY"], timeout=30, max_retries=0)
     resp = client.chat.completions.create(
         model=config.GROQ_MODEL,
         messages=[{"role": "user", "content": _prompt(question, results)}],
@@ -106,25 +106,29 @@ def _gen_extractive(question, results):
 
 
 # --- main entry -----------------------------------------------------------------
-def answer_question(question, top_k=config.TOP_K):
+def answer_question(question, top_k=config.TOP_K, *, search_query=None, allow_remote=True,
+                    include_answers=False):
+    """Search by topic, keeping conversation and peer replies out of retrieval."""
     retriever = get_retriever()
-    results, best_dense, _ = retriever.retrieve(question, top_k=top_k)
+    results, best_dense, _ = retriever.retrieve(search_query or question, top_k=top_k)
     sources = [{"label": r["label"], "question": r["question"],
                 "score": r["score"]} for r in results]
+    if include_answers:
+        for source, result in zip(sources, results):
+            source["answer"] = result["answer"]
 
     if not results or best_dense < config.MIN_DENSE_SCORE:
-        return {"answer": config.GROUNDED_FALLBACK, "sources": sources,
+        return {"answer": config.GROUNDED_FALLBACK, "sources": [],
                 "generator": "grounded-fallback", "best_dense_score": best_dense}
 
     mode = config.GENERATOR_MODE
     attempts = []
-    if mode in ("auto", "groq") and os.environ.get("GROQ_API_KEY"):
+    if allow_remote and mode in ("auto", "groq") and os.environ.get("GROQ_API_KEY"):
         attempts.append(("groq:" + config.GROQ_MODEL, _gen_groq))
     if mode in ("auto", "flan"):
         attempts.append(("flan-t5-base", _gen_flan))
     attempts.append(("extractive", _gen_extractive))
 
-    errors = []
     for name, fn in attempts:
         try:
             text = fn(question, results)
@@ -135,9 +139,8 @@ def answer_question(question, top_k=config.TOP_K):
                 return {"answer": text, "sources": sources, "generator": name,
                         "best_dense_score": best_dense}
         except Exception as exc:
-            errors.append(f"{name}: {exc}")
-            print(f"[rag_chain] generator attempt failed: {name}: {exc}",
+            print(f"[rag_chain] generator attempt failed: {name}: {type(exc).__name__}",
                   file=sys.stderr, flush=True)
     return {"answer": _gen_extractive(question, results), "sources": sources,
-            "generator": "extractive (after errors: " + "; ".join(errors) + ")",
+            "generator": "extractive",
             "best_dense_score": best_dense}

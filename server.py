@@ -1,26 +1,24 @@
 """
-server.py -- FastAPI wrapper around the Peter Lynch RAG pipeline.
+server.py -- FastAPI endpoints for investor research and discussion.
 
 Run with:  uvicorn server:app --reload --port 8000
 """
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Optional
-from pydantic import BaseModel
+from typing import Literal
+from pydantic import BaseModel, Field
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Chat generation is pluggable (see chat_backend.py): the default
-    # "local" backend is Melantha's own lynch_rag pipeline and needs no API
-    # key; CHAT_BACKEND=anthropic restores the original Claude pipeline.
+    # Warm up the Lynch index separately from general and other expert chats.
     import chat_backend
     chat_backend.warmup()
     yield
 
 
-app = FastAPI(title="Peter Lynch RAG API", lifespan=lifespan)
+app = FastAPI(title="Investor Research API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -31,15 +29,21 @@ app.add_middleware(
 
 
 class ChatMessage(BaseModel):
-    role: str
+    role: Literal["user", "assistant"]
     content: str
 
 
-class QuestionRequest(BaseModel):
+class ChatRequest(BaseModel):
     question: str
-    history: list[ChatMessage] = []
-    # Omission, not a blank or unknown id, selects the legacy Lynch route.
-    persona: str = "lynch"
+    history: list[ChatMessage] = Field(default_factory=list)
+
+    def recent_history(self):
+        from chat_backend import bounded_history
+        return bounded_history([m.model_dump() for m in self.history[-8:]])
+
+
+class QuestionRequest(ChatRequest):
+    persona: str = "neutral"
 
 
 @app.get("/api/health")
@@ -65,7 +69,7 @@ def lynch_take(req: LynchTakeRequest):
         f"Which of Lynch's six stock categories does it fit, and would he buy it?"
     )
     try:
-        return {"answer": ask(question)["answer"]}
+        return {"answer": ask(question, persona="lynch")["answer"]}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -117,7 +121,7 @@ def lynch_analysis(req: LynchAnalysisRequest):
     passed = sum(s["score"] == "pass" for s in scorecard)
     total = len(scorecard)
     rating = "Strong" if passed >= total * 0.75 else "Mixed" if passed >= total * 0.5 else "Weak"
-    rag = ask(f"What would Peter Lynch think of {req.symbol} stock?")
+    rag = ask(f"What would Peter Lynch think of {req.symbol} stock?", persona="lynch")
 
     return {
         "stock_data": d,
@@ -174,9 +178,8 @@ def personas():
     return catalog()
 
 
-class PanelRequest(BaseModel):
+class PanelRequest(ChatRequest):
     personas: list[str]
-    question: str
 
 
 @app.post("/api/panel")
@@ -188,10 +191,8 @@ def panel(req: PanelRequest):
     silently replaced."""
     import panel as panel_module
 
-    if not (2 <= len(req.personas) <= 7):
-        raise HTTPException(422, "Select between 2 and 7 investors for a panel.")
     try:
-        return panel_module.run_panel(req.personas, req.question)
+        return panel_module.run_panel(req.personas, req.question, history=req.recent_history())
     except ValueError as e:
         raise HTTPException(422, str(e))
 
@@ -201,9 +202,8 @@ def chat(req: QuestionRequest):
     from chat_backend import ask
     from persona_backend import UnknownPersona
 
-    history = [m.model_dump() for m in req.history]
     try:
-        return ask(req.question, history, persona=req.persona)
+        return ask(req.question, req.recent_history(), persona=req.persona)
     except UnknownPersona as e:
         raise HTTPException(422, str(e))
     except ValueError as e:

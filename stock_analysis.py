@@ -45,7 +45,7 @@ def get_default_tickers_info():
         except Exception:
             pass
         if _DEFAULT is None:
-            _DEFAULT = (list(config.FALLBACK_DOW), "notebook snapshot (config.FALLBACK_DOW)")
+            _DEFAULT = (list(config.FALLBACK_DOW), "Saved constituent list")
     return list(_DEFAULT[0]), _DEFAULT[1]
 
 
@@ -171,7 +171,7 @@ RATIO_GLOSSARY = {
     "operatingMargins": ("Operating margin", "Operating profit as a share of revenue.", ""),
     "grossMargins": ("Gross margin", "Revenue minus cost of goods, as a share of revenue.", ""),
     "debtToEquity": ("Debt/Equity (%)", "Total debt divided by shareholders' equity, in percent (Yahoo's units).", "Lynch checks the balance sheet first: companies without heavy debt rarely go bankrupt."),
-    "equityToDebt": ("Equity/Debt", "Inverse of debt-to-equity (100 / D/E). Higher means a safer balance sheet.", "Used as a quality input; the notebook inverts D/E for the same reason."),
+    "equityToDebt": ("Equity/Debt", "Shareholders’ equity divided by total debt.", "A higher ratio indicates less leverage and contributes to the quality score."),
     "currentRatio": ("Current ratio", "Current assets divided by current liabilities.", "Short-term liquidity; above 1 means near-term bills are covered."),
     "quickRatio": ("Quick ratio", "Liquid assets (excluding inventory) divided by current liabilities.", ""),
     "totalCashPerShare": ("Cash/share", "Cash per share outstanding.", "Lynch looks at cash (net of debt) as a floor under the price."),

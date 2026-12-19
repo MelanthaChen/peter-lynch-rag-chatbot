@@ -1,4 +1,6 @@
 import PegRatioChart from "../components/PegRatioChart";
+import CategoryExplorer from "../components/home/CategoryExplorer";
+import PegPlayground from "../components/home/PegPlayground";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Table2, RefreshCw, ArrowUpDown, X, MessageSquare, Info, Quote } from "lucide-react";
@@ -59,6 +61,22 @@ function Stat({ label, value, hint }) {
   );
 }
 
+function stockQuestion(row) {
+  const metrics = [
+    ["trailingPE", "trailing P/E"],
+    ["earningsGrowth", "earnings growth"],
+    ["debtToEquity", "debt to equity"],
+    ["returnOnEquity", "ROE"],
+    ["revenueGrowth", "revenue growth"],
+    ["currentPrice", "price"],
+  ].filter(([key]) => Number.isFinite(row[key]))
+    .slice(0, 3)
+    .map(([key, label]) => `${label} ${formatValue(key, row[key])}`);
+  return metrics.length
+    ? `How would you interpret these figures for ${row.ticker} (${metrics.join(", ")})? What risks should I investigate?`
+    : `Which financial ratios should I check to assess ${row.ticker}, and why?`;
+}
+
 function DetailPanel({ row, columns, glossary, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-sm" onClick={onClose}>
@@ -69,21 +87,21 @@ function DetailPanel({ row, columns, glossary, onClose }) {
         <div className="mb-4 flex items-start justify-between">
           <div>
             <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{row.ticker}</h2>
-            <p className="text-sm capitalize text-emerald-700 dark:text-emerald-400">{row.category}</p>
+            <p className="text-sm text-emerald-700 dark:text-emerald-400">{row.category}</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close">
             <X size={20} />
           </button>
         </div>
         <Link
-          to={`/chat?q=${encodeURIComponent(`What would Peter Lynch think of $${row.ticker}?`)}`}
+          to={`/chat?q=${encodeURIComponent(stockQuestion(row))}`}
           className="mb-5 flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-medium text-white hover:bg-emerald-700"
         >
-          <MessageSquare size={16} /> Ask Lynch about {row.ticker}
+          <MessageSquare size={16} /> Ask Expert about {row.ticker}
         </Link>
         <p className="mb-4 text-xs text-slate-500">
-          The category is a rough guess from one year of earnings growth and market cap. Lynch classified from
-          the multi-year record and the company's story.
+          The estimated category uses Peter Lynch’s framework. A single year of financial data can miss
+          longer business cycles and changes in strategy.
         </p>
         <div className="space-y-3">
           {columns.map((c) => {
@@ -99,7 +117,7 @@ function DetailPanel({ row, columns, glossary, onClose }) {
                   </span>
                 </div>
                 {g?.meaning && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{g.meaning}</p>}
-                {g?.lynch && <p className="mt-1 text-xs italic text-emerald-700 dark:text-emerald-400/90">Lynch: {g.lynch}</p>}
+                {g?.lynch && <p className="mt-1 text-xs italic text-emerald-700 dark:text-emerald-400/90">{g.lynch}</p>}
               </div>
             );
           })}
@@ -184,7 +202,7 @@ export default function DashboardPage() {
       <PageHeader
         icon={Table2}
         title="Financial Ratio Dashboard"
-        subtitle="Key ratios from Yahoo Finance (the notebook's fin_data_df) for every selected stock. Click a row for plain-English explanations and how Lynch used each ratio."
+        subtitle="Compare valuation, growth and debt using Yahoo Finance data. Select a stock to explore its ratios or draft a question for chat."
       >
         <button
           onClick={() => load(true)}
@@ -206,8 +224,8 @@ export default function DashboardPage() {
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Stocks with data" value={recs.length} />
           <Stat label="Median P/E" value={formatValue("trailingPE", median(recs.map((r) => r.trailingPE)))} />
-          <Stat label="Attractive PEG (≤ 0.5)" value={pegAttractive} hint="P/E at or below half the growth rate" />
-          <Stat label="Low debt (D/E ≤ 33%)" value={lowDebt} hint="Lynch's normal 25% debt / 75% equity" />
+          <Stat label="Calculated PEG ≤ 0.5" value={pegAttractive} hint="P/E at or below half the growth rate" />
+          <Stat label="Debt to equity ≤ 33⅓%" value={lowDebt} hint="Debt at or below one-third of equity" />
         </div>
       )}
 
@@ -222,8 +240,8 @@ export default function DashboardPage() {
               <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
                 <tr>
                   {header("ticker", "Ticker")}
-                  {header("category", "Lynch category (est.)")}
                   {columns.map((c) => header(c, glossary[c]?.label || c, glossary[c]?.meaning))}
+                  {header("category", "Lynch category (est.)")}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -233,9 +251,8 @@ export default function DashboardPage() {
                     onClick={() => setSelected(r)}
                     className="cursor-pointer hover:bg-emerald-50/50 dark:hover:bg-emerald-500/5"
                   >
-                    <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">{r.ticker}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right text-xs capitalize text-slate-500 dark:text-slate-400">
-                      {r.category?.split(" (")[0]}
+                    <td className="px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-400">
+                      <button aria-label={`Explore ${r.ticker} ratios`} className="hover:underline">{r.ticker}</button>
                     </td>
                     {columns.map((c) => {
                       const signal = c === "pegCalc" ? r.pegSignal : c === "pegDivAdj" ? r.pegDivAdjSignal : null;
@@ -250,6 +267,9 @@ export default function DashboardPage() {
                         </td>
                       );
                     })}
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-xs capitalize text-slate-500 dark:text-slate-400">
+                      {r.category?.split(" (")[0]}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -260,12 +280,17 @@ export default function DashboardPage() {
 
       {recs.length > 0 && <PegRatioChart records={recs} />}
 
+      <div className="mt-10 space-y-10">
+        <PegPlayground />
+        <CategoryExplorer records={recs} status={loading ? "loading" : "ready"} />
+      </div>
+
       {/* Glossary */}
       {Object.keys(glossary).length > 0 && (
         <section className="mt-10">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
             <Info size={18} className="text-emerald-600" /> How to read these ratios
-            <span className="ml-1 text-xs font-normal text-slate-400">Hover a card for the full note</span>
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Hover or tap a card for the full note</span>
           </h2>
           <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {Object.values(glossary)

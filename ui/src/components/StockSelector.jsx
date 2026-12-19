@@ -24,17 +24,18 @@ export default function StockSelector() {
             Selected stocks <span className="font-normal text-slate-400">({tickers.length})</span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {isDefault ? "Default: Dow Jones 30" : "Custom selection"}
-            {source && ` · list source: ${source}`}
+            {isDefault ? "Dow Jones 30" : "Custom selection"}
+            {isDefault && source && ` · ${source}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <form onSubmit={submit} className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <form onSubmit={submit} className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
             <input
               value={input}
+              aria-label="Stock tickers"
               onChange={(e) => setInput(e.target.value)}
               placeholder="Add tickers, e.g. TSLA, COST"
-              className="w-56 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800"
+              className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm outline-none focus:border-emerald-500 sm:w-56 sm:flex-none dark:border-slate-700 dark:bg-slate-800"
             />
             <button className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
               <Plus size={14} /> Add

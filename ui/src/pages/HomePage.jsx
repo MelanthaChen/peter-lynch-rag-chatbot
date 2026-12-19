@@ -1,35 +1,23 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageSquare, Table2, ScatterChart, ArrowRight } from "lucide-react";
+import { ArrowUpRight, ArrowRight, MessageSquare, Users, Table2, ScatterChart } from "lucide-react";
 import { Card } from "../components/Card";
 import { usePortfolio } from "../context/PortfolioContext";
 import { fetchDashboard } from "../services/api";
-import { useRotate } from "../hooks/useMotion";
-import Reveal from "../components/home/Reveal";
-import StatCounter from "../components/home/StatCounter";
+import useExperts from "../hooks/useExperts";
 import LiveTape from "../components/home/LiveTape";
 import CheapestGrowth from "../components/home/CheapestGrowth";
-import CategoryExplorer from "../components/home/CategoryExplorer";
-import PegPlayground from "../components/home/PegPlayground";
+import { DESCRIPTIONS } from "../utils/experts";
 
-const QUOTES = [
-  "Know what you own, and know why you own it.",
-  "Behind every stock is a company. Find out what it's doing.",
-  "The person that turns over the most rocks wins the game.",
-  "Go for a business that any idiot can run.",
+const TOPICS = [
+  { title: "Price vs. value", question: "What is the difference between price and value?", ids: ["buffett", "graham"] },
+  { title: "Growth & risk", question: "Discuss when to buy a stock and how to manage risk.", ids: ["lynch", "munger", "soros"] },
+  { title: "Market timing", question: "How do you tell when a market trend is changing?", ids: ["wyckoff", "livermore"] },
 ];
 
-const FEATURES = [
-  { to: "/chat", icon: MessageSquare, title: "Ask Lynch", text: "Chat with his ideas, with cited sources." },
-  { to: "/dashboard", icon: Table2, title: "Ratio Dashboard", text: "Live P/E, PEG, growth and debt." },
-  { to: "/long-short", icon: ScatterChart, title: "Long / Short", text: "K-means value-quality screen." },
-];
-
-/** Live ratios for the selected stocks, shared by the tape, the top-3 and the category explorer. */
 function useLiveRecords(tickers, listLoaded) {
   const [state, setState] = useState({ status: "loading", records: [] });
   const key = tickers.join(",");
-
   useEffect(() => {
     if (!key) return;
     let alive = true;
@@ -37,120 +25,119 @@ function useLiveRecords(tickers, listLoaded) {
     fetchDashboard(key.split(","))
       .then(({ records }) => alive && setState({ status: "ready", records }))
       .catch(() => alive && setState({ status: "error", records: [] }));
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [key]);
-
-  // An empty selection (after the defaults loaded) means nothing to show, not "still loading".
   return !key && listLoaded ? { status: "ready", records: [] } : state;
 }
 
-function Hero({ count }) {
-  const [q] = useRotate(QUOTES.length, 6000);
-
+function Hero({ roster, status, retry }) {
   return (
-    <section className="relative min-h-[460px] overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-800 via-emerald-900 to-emerald-950 text-white shadow-lg">
-      <div className="absolute -left-24 -top-24 h-80 w-80 animate-float rounded-full bg-emerald-400/20 blur-3xl" />
-      <div className="absolute -bottom-32 left-1/3 h-72 w-72 animate-float rounded-full bg-amber-300/10 blur-3xl [animation-delay:-3s]" />
-
-      {/* Photo (public/peter-lynch.jpg) fades into the green; hidden on small screens */}
-      <div className="absolute inset-y-0 right-0 hidden w-[46%] md:block">
-        <img
-          src="/peter-lynch.jpg"
-          alt="Peter Lynch"
-          onError={(e) => (e.currentTarget.style.display = "none")}
-          style={{
-            maskImage: "linear-gradient(to right, transparent 0%, black 45%)",
-            WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 45%)",
-          }}
-          className="h-full w-full object-cover object-[center_20%]"
-        />
-        <blockquote className="absolute bottom-6 right-6 w-72 rounded-2xl border border-white/10 bg-emerald-950/75 p-5 shadow-xl backdrop-blur-md">
-          <span className="block text-2xl font-bold leading-none text-amber-300">&ldquo;</span>
-          <p key={q} className="animate-fade-in mt-1 min-h-[3.5rem] text-base font-semibold leading-snug text-white">
-            {QUOTES[q]}
-          </p>
-          <footer className="mt-3 flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-200/80">
-            — Peter Lynch
-            <span className="flex gap-1">
-              {QUOTES.map((_, i) => (
-                <span key={i} className={`h-1 rounded-full transition-all ${i === q ? "w-4 bg-amber-300" : "w-1 bg-white/30"}`} />
-              ))}
-            </span>
-          </footer>
-        </blockquote>
-      </div>
-
-      <div className="relative flex min-h-[460px] max-w-xl flex-col justify-center px-8 py-12 md:px-14">
-        <p className="animate-fade-in mb-4 w-fit rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-100">
-          Fidelity Magellan · 1977 – 1990
-        </p>
-        <h1 className="animate-fade-in text-4xl font-bold leading-tight tracking-tight [animation-delay:80ms] md:text-5xl">
-          Invest in what <span className="bg-gradient-to-r from-emerald-200 to-amber-200 bg-clip-text text-transparent">you know.</span>
+    <section className="roundtable-hero relative grid items-center gap-9 overflow-hidden rounded-[26px] px-6 py-9 text-white shadow-sm sm:px-10 sm:py-12 lg:grid-cols-[.97fr_1.03fr] lg:gap-5 xl:px-14 xl:py-14">
+      <div className="relative">
+        <div className="mb-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[.2em] text-emerald-200">
+          <span className="h-px w-8 bg-emerald-300/70" /> Investment research
+        </div>
+        <h1 className="display-type text-[clamp(1.8rem,9.55vw,3.95rem)] lg:text-[clamp(2.8rem,4.9vw,3.95rem)] leading-[1.04] tracking-[-.045em]">
+          One question.<br /><em className="text-[#b5f2d2]">Seven perspectives.</em>
         </h1>
-        <p className="animate-fade-in mt-4 text-base text-emerald-50/85 [animation-delay:160ms]">
-          Peter Lynch's playbook, applied to live market data.
+        <p className="mt-5 max-w-[26rem] text-[15px] leading-6 text-emerald-50/85 sm:text-base sm:leading-7">
+          Start with a neutral answer, explore one investor’s approach, or bring several into a group discussion.
         </p>
-
-        <div className="mt-8 grid max-w-md grid-cols-3 gap-6">
-          <StatCounter value={29.2} decimals={1} suffix="%" label="Avg. return / yr" />
-          <StatCounter value={14} prefix="$" suffix="B" label="Fund size" />
-          <StatCounter value={13} suffix=" yrs" label="At the helm" />
-        </div>
-
-        <div className="mt-9 flex flex-wrap gap-3">
-          <Link
-            to="/chat"
-            className="flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-950/30 transition-transform hover:-translate-y-0.5 hover:bg-emerald-50 active:translate-y-0"
-          >
-            <MessageSquare size={16} /> Ask Lynch
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Link to="/chat" className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-50 sm:px-5">
+            <MessageSquare size={17} /> Ask Expert
           </Link>
-          <Link
-            to="/dashboard"
-            className="group flex items-center gap-2 rounded-xl border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-          >
-            Analyse {count || 30} stocks <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
+          <Link to="/group-chat" className="flex items-center gap-2 rounded-xl border border-emerald-100/40 px-4 py-3 text-sm font-semibold transition-colors hover:bg-white/10 sm:px-5">
+            <Users size={17} /> Group Chat
           </Link>
         </div>
+      </div>
+      <div className="relative mx-auto flex w-full max-w-[550px] flex-wrap justify-center gap-y-6" aria-label="Investor directory">
+        {roster.map(({ id, name, available }) => (
+          <Link key={id} to={available ? `/chat?persona=${id}` : null}
+            aria-disabled={!available} tabIndex={available ? undefined : -1}
+            onClick={(e) => { if (!available) e.preventDefault(); }}
+            aria-label={`Ask ${name}`} title={available ? `${name} · ${DESCRIPTIONS[id] || ""}` : name}
+            className={`group flex w-1/4 flex-col items-center gap-2 ${status === "ready" && !available ? "cursor-default opacity-55" : ""}`}>
+            <span className="block aspect-square w-[82%] rounded-full border border-emerald-100/45 bg-white/5 p-1 shadow-md transition-transform group-hover:-translate-y-1 group-hover:border-emerald-100 motion-reduce:transition-none">
+              <img src={`/avatars/${id}.png`} alt="" className="h-full w-full rounded-full object-cover" />
+            </span>
+            <span className="text-center text-[11px] font-medium text-emerald-50 sm:text-[13px] lg:text-xs xl:text-[13px]">
+              <span className="hidden sm:inline">{name.replace(" D. ", " ")}</span>
+              <span className="sm:hidden">{name.split(" ").at(-1)}</span>
+              {status === "ready" && !available && <span className="block text-[10px]">Unavailable</span>}
+            </span>
+          </Link>
+        ))}
+        {status === "error" && <button onClick={retry} className="w-full text-sm underline">Reload investor availability</button>}
       </div>
     </section>
   );
 }
 
+function TopicCard({ topic, roster }) {
+  const { ids, title, question } = topic;
+  const experts = ids.map((id) => roster.find((r) => r.id === id)).filter(Boolean);
+  const ready = experts.length === ids.length && experts.every((r) => r.available);
+  const query = new URLSearchParams({ q: question, ...(ready ? { personas: ids.join(",") } : { mode: "group" }) });
+  return (
+    <Link to={`/chat?${query}`} className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-emerald-600">
+      <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-[.1em] text-emerald-700 dark:text-emerald-400">
+        {title}<ArrowUpRight size={17} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </div>
+      <p className="mt-3 max-w-xs flex-1 text-[17px] font-medium leading-6 tracking-tight text-slate-900 dark:text-slate-100">{question}</p>
+      <div className="mt-5 flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex -space-x-1.5">
+          {experts.map(({ id }) => <img key={id} src={`/avatars/${id}.png`} alt="" className="size-7 rounded-full ring-2 ring-white dark:ring-slate-900" />)}
+        </div>
+        {ready ? experts.map((r) => r.name.split(" ").at(-1)).join(" · ") : "Choose your group"}
+      </div>
+    </Link>
+  );
+}
+
 export default function HomePage() {
   const { tickers, defaults, error } = usePortfolio();
+  const directory = useExperts();
   const live = useLiveRecords(tickers, defaults.length > 0 || !!error);
-
   return (
-    <div className="mx-auto max-w-7xl space-y-14 px-6 py-10">
+    <div className="mx-auto max-w-7xl space-y-10 px-4 py-6 sm:px-6 sm:py-8">
       <div className="space-y-4">
-        <Hero count={tickers.length} />
+        <Hero {...directory} />
         <LiveTape {...live} />
       </div>
-
-      <section className="grid gap-5 md:grid-cols-3">
-        {FEATURES.map(({ to, icon: Icon, title, text }, i) => (
-          <Reveal key={to} delay={i * 100}>
-            <Link to={to} className="group block h-full">
-              <Card className="flex h-full items-center gap-4 p-5 transition-all group-hover:-translate-y-1 group-hover:border-emerald-300 group-hover:shadow-lg dark:group-hover:border-emerald-500/40">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-colors group-hover:bg-emerald-600 group-hover:text-white dark:bg-emerald-500/10 dark:text-emerald-400">
-                  <Icon size={22} />
+      <section>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Start a discussion</h2>
+          <Link to="/group-chat" className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Build your own group <ArrowRight size={15} />
+          </Link>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {TOPICS.map((topic) => <TopicCard key={topic.title} topic={topic} roster={directory.roster} />)}
+        </div>
+      </section>
+      <section>
+        <h2 className="mb-4 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Research tools</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          {[
+            { to: "/dashboard", icon: Table2, title: "Ratio Dashboard", text: "Compare earnings, valuation and debt across your watchlist." },
+            { to: "/long-short", icon: ScatterChart, title: "Long / Short", text: "Group stocks by value and business quality." },
+          ].map(({ to, icon: Icon, title, text }) => (
+            <Link to={to} key={to} className="group">
+              <Card className="flex h-full items-center gap-4 p-5 group-hover:border-emerald-400 dark:group-hover:border-emerald-600">
+                <Icon className="shrink-0 text-emerald-600 dark:text-emerald-400" size={25} />
+                <div className="flex-1">
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{text}</p>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{text}</p>
-                </div>
-                <ArrowRight size={18} className="shrink-0 text-slate-300 transition-all group-hover:translate-x-1 group-hover:text-emerald-500" />
+                <ArrowRight size={17} className="text-slate-400" />
               </Card>
             </Link>
-          </Reveal>
-        ))}
+          ))}
+        </div>
       </section>
-
       <CheapestGrowth {...live} />
-      <CategoryExplorer {...live} />
-      <PegPlayground />
     </div>
   );
 }

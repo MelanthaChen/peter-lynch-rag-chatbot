@@ -35,10 +35,8 @@ FLAN_MODEL = "google/flan-t5-base"
 FLAN_MAX_NEW_TOKENS = 220
 
 GROUNDED_FALLBACK = (
-    "I don't have enough grounded information in our Peter Lynch material to "
-    "answer that reliably. My knowledge here comes from the team's Lynch Q&A "
-    "dataset — try asking about Lynch's investing psychology, his stock-picking "
-    "rules (like the PEG ratio), or how to read the ratios on the dashboard."
+    "The Peter Lynch collection has too little evidence to answer this reliably. "
+    "Try a question about stock selection, investor psychology or financial ratios."
 )
 
 PERSONA = (

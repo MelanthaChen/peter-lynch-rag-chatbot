@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  togglePersona, selectionError, parsePersonasParam, defaultSelection,
+  togglePersona, selectionError,
   orderedSelection, readGroupResult, groupTurns, isAbstention, threadItems,
   ROUND_TITLES,
 } from "../src/utils/groupChat.js";
@@ -20,33 +20,15 @@ test("toggle adds and removes, never exceeding the group maximum", () => {
   assert.deepEqual(togglePersona(full, "h"), full);
 });
 
-test("selection needs one AVAILABLE investor; a solo group chat is allowed", () => {
+test("group chat requires two to seven distinct available investors", () => {
   assert.equal(selectionError(["lynch", "buffett"], roster), null);
-  // One available investor runs solo (backend second-look fallback).
-  assert.equal(selectionError(["lynch"], roster), null);
-  assert.equal(selectionError(["lynch", "soros"], roster), null);
-  // Zero usable picks (none chosen, or only unavailable ones) still blocks.
-  assert.match(selectionError(["soros"], roster), /at least 1/);
-  assert.match(selectionError(["soros"], roster), /group chat/);
-  assert.match(selectionError([], roster), /at least 1/);
-});
-
-test("directory handoff param keeps known available ids, deduped, in order", () => {
-  assert.deepEqual(parsePersonasParam("buffett,lynch", roster), ["buffett", "lynch"]);
-  assert.deepEqual(parsePersonasParam("lynch,lynch,buffett", roster), ["lynch", "buffett"]);
-  // Unavailable and unknown ids are dropped; nothing usable means no handoff.
-  assert.deepEqual(parsePersonasParam("soros,buffett", roster), ["buffett"]);
-  assert.equal(parsePersonasParam("soros", roster), null);
-  assert.equal(parsePersonasParam("nobody", roster), null);
-  assert.equal(parsePersonasParam("", roster), null);
-  assert.equal(parsePersonasParam(null, roster), null);
-  assert.equal(parsePersonasParam(undefined, roster), null);
-});
-
-test("default selection is Lynch plus the first other available investor", () => {
-  assert.deepEqual(defaultSelection(roster), ["lynch", "buffett"]);
-  assert.deepEqual(defaultSelection(roster.slice(1)), ["buffett"]);
-  assert.deepEqual(defaultSelection([{ id: "soros", name: "S", available: false }]), []);
+  for (const invalid of [[], ["lynch"], ["lynch", "lynch"], ["lynch", "soros"],
+                         ["soros"], ["lynch", "buffett", "unknown"]])
+    assert.ok(selectionError(invalid, roster));
+  const eight = Array.from({ length: 8 }, (_, i) => ({ id: String(i), available: true }));
+  const ids = eight.map((r) => r.id);
+  assert.equal(selectionError(ids.slice(0, 7), eight), null);
+  assert.ok(selectionError(ids, eight));
 });
 
 test("participants render in roster order regardless of click order", () => {
@@ -140,9 +122,9 @@ test("group chat API posts the selection and question to /api/panel", async () =
       calls.push({ path, opts });
       return { ok: true, json: async () => DISCUSSION };
     };
-    const payload = await runPanel(["lynch", "buffett"], "What is value?");
+    const payload = await runPanel(["lynch", "buffett"], "What is value?", [{ role: "user", content: "Discuss stocks" }]);
     assert.equal(calls[0].path, "/api/panel");
-    assert.deepEqual(JSON.parse(calls[0].opts.body), { personas: ["lynch", "buffett"], question: "What is value?" });
+    assert.deepEqual(JSON.parse(calls[0].opts.body), { personas: ["lynch", "buffett"], question: "What is value?", history: [{ role: "user", content: "Discuss stocks" }] });
     // The mocked response flows through validation into the thread model.
     const items = threadItems(readGroupResult(payload));
     assert.equal(items.filter((i) => i.kind === "turn").length, 4);

@@ -179,8 +179,8 @@ def run_clustering(df, n_clusters=config.N_CLUSTERS, random_state=config.RANDOM_
         labels, roles = _labels_professor(df, k, random_state)
         features_used = [c for c in PROF_COLUMNS if c in df.columns]
         final = {t: roles[int(l)] for t, l in zip(df.index, labels)}
-        notes.append("Notebook-faithful mode: cluster ids 3 (long) and 2 (short) are hard-coded and arbitrary; "
-                     "missing values are filled with 0 as in the notebook, which distorts banks and loss-makers.")
+        notes.append("Single-run mode uses fixed cluster numbers for the long and short lists. "
+                     "Missing values count as zero, which can distort comparisons for banks and unprofitable companies.")
     else:
         if feats.shape[1] < 2:
             raise ValueError("Not enough ratio data to cluster.")

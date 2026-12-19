@@ -66,7 +66,6 @@ class Orchestration(unittest.TestCase):
         self.assertIn("Benjamin Graham: graham first answer", ctx)
         self.assertIn("Peter Lynch: lynch first answer", ctx)
         self.assertNotIn("buffett first answer", ctx)
-        self.assertFalse(fake.r2_requests["buffett"]["solo"])
         prompt = fake.r2_requests["buffett"]["prompt"]
         self.assertIn("Panel discussion", prompt)
         self.assertIn("graham first answer", prompt)
@@ -77,14 +76,23 @@ class Orchestration(unittest.TestCase):
         self.assertEqual(out["unavailable"], ["soros", "nobody"])
         self.assertEqual({t["persona"] for t in out["turns"]}, {"buffett", "lynch"})
 
-    def test_single_available_panelist_gets_solo_second_look(self):
+    def test_single_available_panelist_does_not_start_a_group(self):
         out, fake = self.run_fake(["buffett", "soros"], available={"buffett"})
         self.assertEqual(out["unavailable"], ["soros"])
-        self.assertEqual([t["round"] for t in out["turns"]], [1, 2])
-        req = fake.r2_requests["buffett"]
-        self.assertTrue(req["solo"])
-        self.assertIn("buffett first answer", req["context"])
-        self.assertIn("only panelist", req["prompt"])
+        self.assertEqual(out["turns"], [])
+        self.assertEqual(fake.calls, [])
+
+    def test_one_successful_opening_does_not_reply_to_itself(self):
+        out, fake = self.run_fake(["buffett", "soros"], available={"buffett", "soros"},
+                                  fail_r1={"soros"})
+        self.assertEqual(out["unavailable"], ["soros"])
+        self.assertEqual([t["round"] for t in out["turns"]], [1])
+        self.assertEqual(fake.r2_requests, {})
+
+    def test_all_seven_can_participate(self):
+        out, fake = self.run_fake(list(panel.NAMES), available=panel.NAMES)
+        self.assertEqual(len(out["turns"]), 14)
+        self.assertEqual(len(fake.r2_requests), 7)
 
     def test_no_available_panelists_returns_empty_transcript(self):
         out, _ = self.run_fake(["soros", "munger"], available=set())
@@ -114,8 +122,9 @@ class Orchestration(unittest.TestCase):
 
     def test_validation(self):
         fake = FakeResponder(available={"buffett", "graham"})
-        for personas, question in [(["buffett"], " "), ([], "Q?"), ("buffett", "Q?"),
-                                   (["buffett", 3], "Q?"), (["buffett"], "x" * 4001)]:
+        for personas, question in [(["buffett", "graham"], " "), ([], "Q?"), ("buffett", "Q?"),
+                                   (["buffett", 3], "Q?"), (["buffett", "graham"], "x" * 4001),
+                                   (["buffett", " "], "Q?"), (["buffett", " BUFFETT "], "Q?")]:
             with self.assertRaises(ValueError):
                 panel.run_panel(personas, question, responder=fake)
 
@@ -135,6 +144,31 @@ class TextHelpers(unittest.TestCase):
         for line in ctx.split("\n"):
             self.assertLessEqual(len(line), panel.PER_SPEAKER_CHARS + 8)
 
+    def test_full_group_keeps_every_peer_and_strips_peer_citations(self):
+        opening = [{"name": name, "persona": pid, "answer": "[1] " + "argument " * 200,
+                    "generator": "fake"} for pid, name in panel.NAMES.items()]
+        request = panel.round2_request("lynch", "Discuss.", opening)
+        for name in list(panel.NAMES.values())[1:]:
+            self.assertIn(name, request["prompt"])
+        self.assertNotIn("Peter Lynch", request["prompt"])
+        self.assertNotIn("[1]", request["prompt"])
+        self.assertLessEqual(len(request["context"]), panel.CONTEXT_CHARS)
+
+    def test_extractive_reply_links_another_passage_to_the_most_relevant_peer(self):
+        request = {"peers": [("First", "Buy when prices fall."), ("Second", "Review cash flow.")],
+                   "opening": "Earlier evidence."}
+        result = {"generator": "extractive", "sources": [
+            {"content": "Earlier evidence."},
+            {"content": "Q: What to check?\nA: Cash flow and debt."}
+        ]}
+        reply = panel.extractive_reply(result, request)
+        self.assertIn("Second", reply["answer"])
+        self.assertIn("[2]", reply["answer"])
+        self.assertIn("Cash flow and debt.", reply["answer"])
+        self.assertNotIn("Q:", reply["answer"])
+        result["sources"].pop()
+        self.assertEqual(panel.extractive_reply(result, request)["generator"], "abstained")
+
     def test_retrieval_query_adds_few_terms_and_skips_names_and_stopwords(self):
         q = panel.retrieval_query("What is value?",
                                   ["Buffett Buffett Buffett cash cash cash the the the"])
@@ -151,7 +185,7 @@ class Endpoint(unittest.TestCase):
         self.assertIn(("/api/panel", "POST"), routes)
 
     def test_panel_requires_two_to_seven_ids(self):
-        for personas in (["buffett"], ["a"] * 8):
+        for personas in (["buffett"], ["lynch", "LYNCH"], [*panel.NAMES, "lynch"]):
             with self.assertRaises(HTTPException) as err:
                 server.panel(server.PanelRequest(personas=personas, question="Q?"))
             self.assertEqual(err.exception.status_code, 422)
@@ -166,7 +200,58 @@ class Endpoint(unittest.TestCase):
         with patch.object(panel, "run_panel", return_value=sentinel) as run:
             out = server.panel(server.PanelRequest(personas=["buffett", "graham"], question="Q?"))
         self.assertIs(out, sentinel)
-        run.assert_called_once_with(["buffett", "graham"], "Q?")
+        run.assert_called_once_with(["buffett", "graham"], "Q?", history=[])
+
+    def test_panel_endpoint_forwards_prior_messages(self):
+        history = [{"role": "user", "content": "What is value?"}]
+        with patch.object(panel, "run_panel") as run:
+            server.panel(server.PanelRequest(personas=["buffett", "graham"],
+                                             question="How is it measured?", history=history))
+        run.assert_called_once_with(["buffett", "graham"], "How is it measured?", history=history)
+
+
+class GroupRouting(unittest.TestCase):
+    def setUp(self):
+        self.history = [{"role": "user", "content": "What is value?"},
+                        {"role": "assistant", "content": "Private passage"}]
+        self.roster = {"personas": [{"id": pid, "available": True} for pid in panel.NAMES]}
+
+    def test_followup_rewrites_once_and_passes_context_separately_from_evidence(self):
+        with patch.object(p, "catalog", return_value=self.roster), \
+             patch.object(p, "remote_enabled", return_value=True), \
+             patch.object(chat_backend, "search_question", return_value="intrinsic value") as rewrite, \
+             patch.object(chat_backend, "ask", return_value={"answer": "A business has assets."}) as ask:
+            panel.run_panel(["buffett", "graham"], "Debate that.", history=self.history)
+        rewrite.assert_called_once_with("Debate that.", self.history, group=True, allow_remote=True)
+        self.assertEqual(ask.call_count, 4)
+        for call in ask.call_args_list:
+            self.assertEqual(call.args[1], self.history)
+            self.assertTrue(call.kwargs["search_query"].startswith("intrinsic value"))
+            self.assertNotIn("Private passage", call.kwargs["search_query"])
+        self.assertIn("Benjamin Graham: A business has assets.", ask.call_args_list[2].args[0])
+        self.assertIn("Warren Buffett: A business has assets.", ask.call_args_list[3].args[0])
+
+    def test_lynch_cannot_send_private_peer_text_without_opt_in(self):
+        with patch.object(p, "catalog", return_value=self.roster), \
+             patch.object(p, "remote_enabled", return_value=False), \
+             patch.object(chat_backend, "ask", return_value={"answer": "Private text."}) as ask:
+            panel.run_panel(["lynch", "graham"], "Discuss.", history=self.history)
+        first, second = [c for c in ask.call_args_list if c.kwargs["persona"] == "lynch"]
+        self.assertEqual(first.args[1], [self.history[0]])
+        self.assertIn("Private text.", second.args[0])
+        self.assertFalse(second.kwargs["allow_remote"])
+
+    def test_retries_original_topic_if_peer_terms_block_retrieval(self):
+        miss = {"answer": "Insufficient evidence.", "generator": "abstained"}
+        answer = {"answer": "Evidence about value.", "generator": "fake"}
+        with patch.object(p, "catalog", return_value=self.roster), \
+             patch.object(p, "remote_enabled", return_value=False), \
+             patch.object(chat_backend, "ask", side_effect=[answer, answer, miss, answer, answer]) as ask:
+            response = panel.run_panel(["buffett", "graham"], "Discuss risk.")
+        self.assertIn("value", ask.call_args_list[2].kwargs["search_query"])
+        self.assertEqual(ask.call_args_list[3].kwargs["search_query"], "Discuss risk.")
+        self.assertEqual(ask.call_args_list[2].args[0], ask.call_args_list[3].args[0])
+        self.assertEqual(response["turns"][2]["answer"], answer["answer"])
 
 
 class SyntheticIndexIntegration(unittest.TestCase):

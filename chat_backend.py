@@ -1,33 +1,12 @@
-"""
-chat_backend.py -- pluggable chat backend for server.py (personal build).
+"""Route general chat to Groq and explicit investors to isolated indexes.
 
-Selected with the CHAT_BACKEND environment variable:
-
-  "local" (default)
-      Melantha's own pipeline in lynch_rag/ -- hybrid FAISS + BM25 retrieval
-      with cross-encoder reranking over his 1,052-pair Peter Lynch Q&A
-      corpus (prebuilt index in lynch_rag/index/), generation by local
-      FLAN-T5 (or Groq if GROQ_API_KEY is set, or an extractive fallback).
-      No API key required.
-
-  "anthropic"
-      The original team pipeline in ./rag_chain.py -- Claude generation via
-      ANTHROPIC_API_KEY, on top of the root vectorstore (built by
-      ./ingest.py). Kept intact for reference; not the default because the
-      key is a teammate's and is out of credits.
-
-ask(question, history=None) returns the same shape as the original
-rag_chain.ask -- {"answer": str, "sources": [{"content", "source", "page"}]}
--- so server.py and the React UI need no other changes. The local backend
-is single-turn (history is accepted and ignored): lynch_rag's pipeline
-grounds each answer in a fresh retrieval.
-
-The default persona is Lynch. Other names are routed to isolated private indexes
-by persona_backend; unknown identifiers never fall back to Lynch.
+CHAT_BACKEND selects the Lynch implementation (local by default or anthropic).
+Other investors honor the private-corpus provider opt-in in persona_backend.
 """
 
 import importlib
 import os
+import re
 import sys
 
 BACKEND = os.environ.get("CHAT_BACKEND", "local").strip().lower()
@@ -83,58 +62,133 @@ def _source_name(label):
     return "qa_" + str(label).strip().lower().replace(" ", "_")
 
 
-def _ask_local(question, history=None):
-    chain = _load_local_chain()
-    result = chain.answer_question(question)
+GENERAL_PROMPT = (
+    "You are a neutral investment education assistant. Give a direct, balanced answer "
+    "in the user's language. Do not role-play, adopt any investor's perspective, or "
+    "favor one investment style. Explain assumptions, risks, and trade-offs. "
+    "You do not have live quotes or access to a source library. Never invent current "
+    "figures, quotations, or citations. Avoid personalized investment instructions."
+)
 
-    # answer_question() reports only label/question/score per source. Run the
-    # (cached, deterministic) retrieval once more to attach the full matched
-    # Q&A text, which is what the UI renders under "sources".
-    sources = []
+
+def bounded_history(history):
+    """Only actual chat roles can precede the new question, never a system prompt."""
+    return [{"role": m["role"], "content": m["content"][:1500]}
+            for m in (history or [])[-8:]
+            if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
+            and m["content"].strip()]
+
+
+def _complete(messages, *, model, max_tokens):
+    """Avoid exposing provider errors (including request text or keys) in HTTP responses."""
+    if not os.environ.get("GROQ_API_KEY"):
+        raise RuntimeError("General chat requires GROQ_API_KEY on the server.")
     try:
-        docs, _best_dense, _reranked = chain.get_retriever().retrieve(question)
-        sources = [
-            {
-                "content": f"Q: {doc['question']}\nA: {doc['answer']}",
-                "source": _source_name(doc.get("label", "lynch_qa")),
-                "page": None,
-            }
-            for doc in docs
-        ]
-    except Exception:
-        sources = [
-            {
-                "content": s["question"],
-                "source": _source_name(s.get("label", "lynch_qa")),
-                "page": None,
-            }
-            for s in result.get("sources", [])
-        ]
+        from groq import Groq
+        result = Groq(timeout=30, max_retries=0).chat.completions.create(
+            model=model, messages=messages, temperature=0.2, max_tokens=max_tokens)
+        text = (result.choices[0].message.content or "").strip()
+    except Exception as exc:
+        raise RuntimeError("Groq could not complete the request. Please try again.") from exc
+    if not text:
+        raise RuntimeError("Groq returned an empty reply. Please try again.")
+    return text
 
+
+def _ask_neutral(question, history):
+    model = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"
+    messages = [{"role": "system", "content": GENERAL_PROMPT},
+                *history, {"role": "user", "content": question}]
+    return {"answer": _complete(messages, model=model, max_tokens=2048),
+            "sources": [], "persona": "neutral", "backend": "general",
+            "generator": "groq:" + model}
+
+
+def search_question(question, history=None, *, group=False, allow_remote=None):
+    """Produce a retrieval query, never evidence. Reuse it across a whole group.
+
+    The indexes are in English. Only translate or resolve references when the
+    appropriate provider is enabled. Keep ordinary standalone searches local.
+    """
+    import persona_backend
+    history = bounded_history(history)
+    if not history and not group and not re.search(r"[\u3400-\u9fff]", question):
+        return question
+    if allow_remote is None:
+        allow_remote = persona_backend.remote_enabled()
+    if allow_remote and os.environ.get("GROQ_API_KEY"):
+        instruction = (
+            "Return just one short standalone English search query for an investment "
+            "library. Preserve the user's topic and specific terms, translate if needed, "
+            "and resolve follow-up references from the conversation. Remove instructions "
+            "about formatting or holding a debate. Do not answer or add new claims."
+        )
+        model = os.environ.get("PERSONA_GROQ_MODEL") or os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"
+        try:
+            return _complete([{"role": "system", "content": instruction}, *history[-4:],
+                              {"role": "user", "content": question}],
+                             model=model, max_tokens=512)[:350]
+        except RuntimeError:
+            pass  # A failed rewrite must not prevent local retrieval.
+    previous = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+    if previous and (len(question.split()) <= 4 or re.search(r"\b(it|that|those|they|this)\b", question, re.I)):
+        return f"{previous[:250]} {question}"
+    return question
+
+
+def _with_context(question, history):
+    if not history:
+        return question
+    context = "\n".join(f"{m['role']}: {m['content'][:375]}" for m in history[-4:])
+    return (f"{question}\nEarlier conversation for resolving references only, "
+            f"never as evidence:\n{context}")
+
+
+def _ask_local(question, history=None, *, search_query=None, allow_remote=True):
+    chain = _load_local_chain()
+    result = chain.answer_question(_with_context(question, history), search_query=search_query,
+                                   allow_remote=allow_remote, include_answers=True)
+    sources = [
+        {
+            "content": f"Q: {doc['question']}\nA: {doc['answer']}",
+            "source": _source_name(doc.get("label", "lynch_qa")),
+            "page": None,
+        }
+        for doc in result.get("sources", [])
+    ]
     return {
         "answer": result["answer"],
         "sources": sources,
         "generator": result.get("generator"),
         "backend": "local-lynch_rag",
+        "persona": "lynch",
     }
 
 
-def ask(question, history=None, persona="lynch"):
-    """Answer a chat question with the selected backend (see module docstring).
-
-    New passage personas use an independent registry and private indexes.
-    """
-    from persona_backend import ask as persona_ask, UnknownPersona
-    if not isinstance(persona, str) or not persona.strip():
-        raise UnknownPersona("Unknown persona.")
+def ask(question, history=None, persona="neutral", *, search_query=None, allow_remote=True):
+    """Choose the explicit investor, or an ungrounded general chat when omitted."""
+    import persona_backend
+    if not isinstance(question, str) or not question.strip() or len(question) > 4000:
+        raise ValueError("A question of 1–4,000 characters is required.")
+    if not isinstance(persona, str):
+        raise persona_backend.UnknownPersona("Unknown persona.")
     persona = persona.strip().lower()
-    if persona != "lynch":
-        return persona_ask(persona, question)
-    if BACKEND == "anthropic":
+    history = bounded_history(history)
+    if persona == "neutral":
+        return _ask_neutral(question.strip(), history)
+    if persona != "lynch" and persona not in persona_backend.P:
+        raise persona_backend.UnknownPersona("Unknown persona.")
+    if persona == "lynch" and BACKEND == "anthropic" and allow_remote:
         from rag_chain import ask as _anthropic_ask
-
         return _anthropic_ask(question, history)
-    return _ask_local(question, history)
+
+    if not search_query:
+        remote = allow_remote and (persona == "lynch" or persona_backend.remote_enabled())
+        search_query = search_question(question, history, allow_remote=remote)
+    if persona == "lynch":
+        return _ask_local(question, history, search_query=search_query, allow_remote=allow_remote)
+    return persona_backend.ask(persona, question, search_query=search_query,
+                               prompt=_with_context(question, history), allow_remote=allow_remote)
 
 
 def warmup():
@@ -165,8 +219,6 @@ def warmup():
     try:
         chain = _load_local_chain()
         chain.get_retriever()  # FAISS index + embedder now, not on first question
-        print("Chat backend: local lynch_rag pipeline "
-              "(hybrid FAISS+BM25+rerank, FLAN-T5 generation, no API key).")
+        print("Investor Roundtable: local Peter Lynch index ready.")
     except Exception as e:
-        print(f"WARNING: local chat backend not ready ({e}). "
-              "Chat endpoints will return 503 until this is fixed.")
+        print(f"WARNING: local Lynch retrieval unavailable ({e}).")

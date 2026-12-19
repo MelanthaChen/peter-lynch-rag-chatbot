@@ -40,3 +40,24 @@ body {
   .reveal { opacity: 1; transform: none; transition: none; }
 }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+button:enabled, select:enabled { cursor: pointer; }
+:focus-visible { outline: 2px solid #10b981; outline-offset: 3px; }
+.display-type { font-family: Georgia, "Times New Roman", serif; }
+.roundtable-hero {
+  background: radial-gradient(ellipse at 76% 36%, #145b4e, transparent 56%),
+              linear-gradient(110deg, #062f2b, #083c36 65%, #062e29);
+}
+.roundtable-hero::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background-image: radial-gradient(#a7f3d029 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(110deg, transparent 14%, black 90%);
+  pointer-events: none;
+}
+.expert-dialog::backdrop { background: rgb(2 21 20 / .52); backdrop-filter: blur(4px); }
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in { animation: none; }
+}

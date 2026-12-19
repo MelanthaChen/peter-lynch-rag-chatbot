@@ -53,7 +53,7 @@ export default function PegPlayground() {
           <div className="space-y-6">
             <Slider label="P/E ratio" value={pe} min={5} max={60} onChange={setPe} />
             <Slider label="Earnings growth" value={growth} min={1} max={50} onChange={setGrowth} suffix="%" />
-            <p className="text-xs text-slate-400">PEG = P/E ÷ growth. Lynch: about 1 is fair, half that is a bargain.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Divide P/E by earnings growth in percentage points. The color bands follow a Peter Lynch growth screen.</p>
           </div>
 
           <div className="flex flex-col justify-center">

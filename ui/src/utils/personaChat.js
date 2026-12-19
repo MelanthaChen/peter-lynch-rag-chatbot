@@ -1,4 +1,5 @@
-export const LYNCH = { id: "lynch", name: "Peter Lynch", available: true };
+export const NEUTRAL = "neutral";
+export const GROUP = "group";
 
 export function readRoster(payload) {
   if (!Array.isArray(payload?.personas) || !payload.personas.length) throw new Error("Investor directory is unavailable.");
@@ -13,12 +14,29 @@ export function readRoster(payload) {
 }
 
 // Chats saved before persona routing belong to Lynch only.
-export const ownerOf = (chat) => chat.persona || LYNCH.id;
-export const visibleChats = (chats, id) => chats.filter((chat) => ownerOf(chat) === id);
+export const ownerOf = (chat) => chat.persona || "lynch";
+// A bare /chat always starts a blank, neutral conversation. Saved chats own
+// their participant list, even when a URL also supplies different ids.
+export function chatTarget(params, active) {
+  if (active) return { persona: ownerOf(active), participants: active.participants || [] };
+  if (params.has("personas")) {
+    const participants = params.get("personas").split(",").map((id) => id.trim()).filter(Boolean);
+    return { persona: GROUP, participants };
+  }
+  return { persona: params.get("persona") ?? NEUTRAL, participants: [] };
+}
+
+function groupSummary(result) {
+  const turns = result.turns.filter((t) => !["abstained", "grounded-fallback"].includes(t.generator));
+  const budget = Math.max(40, Math.floor(1450 / Math.max(1, turns.length)) - 24);
+  return turns.map((t) => `${t.name} (R${t.round}): ${t.answer.slice(0, budget)}`).join("\n");
+}
+
 export function historyFor(chat, id) {
   if (!chat || ownerOf(chat) !== id) return [];
-  return (chat.messages ?? []).filter((m) => !m.error && ["user", "assistant"].includes(m.role)
-    && typeof m.content === "string").map(({ role, content }) => ({ role, content }));
+  return (chat.messages ?? []).filter((m) => !m.error && ["user", "assistant"].includes(m.role))
+    .map((m) => ({ role: m.role, content: id === GROUP && m.result ? groupSummary(m.result) : m.content }))
+    .filter((m) => typeof m.content === "string" && m.content.trim()).slice(-8);
 }
 export function addToChat(chats, id, persona, message) {
   return chats.map((c) => c.id === id && ownerOf(c) === persona ? { ...c, messages: [...c.messages, message] } : c);

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, User, BookOpen, Database } from "lucide-react";
 import Logo from "./Logo";
+import Avatar from "./Avatar";
 import { sourceLink } from "../utils/personaChat";
 import { formatValue } from "../utils/format";
 
@@ -12,7 +13,7 @@ function RichText({ text, onCite }) {
       {line.split(/(\*\*[^*]+\*\*|\[\d+\])/g).map((part, i) => {
         if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
         const m = part.match(/^\[(\d+)\]$/);
-        if (m)
+        if (m && onCite)
           return (
             <button
               key={i}
@@ -59,14 +60,14 @@ function StockCard({ s }) {
   );
 }
 
-export default function ChatMessage({ message, compact = false }) {
+export default function ChatMessage({ message, speaker }) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(null);
 
   if (message.role === "user") {
     return (
       <div className="flex justify-end gap-3 animate-fade-in">
-        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-emerald-600 px-4 py-2.5 text-sm text-white">
+        <div className="max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tr-sm bg-emerald-700 px-4 py-2.5 text-sm text-white">
           {message.content}
         </div>
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
@@ -87,16 +88,21 @@ export default function ChatMessage({ message, compact = false }) {
 
   return (
     <div className="flex gap-3 animate-fade-in">
-      <Logo size={32} />
-      <div className={`min-w-0 flex-1 ${compact ? "" : "max-w-[85%]"}`}>
+      {speaker ? <Avatar id={speaker.persona} name={speaker.name} size={34} /> : <Logo size={32} />}
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        {speaker && <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
+          {speaker.name}
+          {message.generator === "extractive" && <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Source excerpt</span>}
+        </div>}
         <div
           className={`space-y-1 rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed ${
             message.error
               ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+              : speaker?.muted ? "bg-slate-100 italic text-slate-600 dark:bg-slate-800/50 dark:text-slate-400"
               : "bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800/70 dark:text-slate-200 dark:ring-slate-700"
           }`}
         >
-          <RichText text={message.content} onCite={cite} />
+          <RichText text={message.content} onCite={qaSources.length ? cite : undefined} />
         </div>
 
         {message.stock_data?.length > 0 && (
@@ -104,7 +110,7 @@ export default function ChatMessage({ message, compact = false }) {
             <p className="mb-1.5 flex items-center gap-1 text-xs text-slate-500">
               <Database size={12} /> Live data used for this answer
             </p>
-            <div className={`grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>
+            <div className="grid gap-2 sm:grid-cols-2">
               {message.stock_data.map((s) => (
                 <StockCard key={s.ticker} s={s} />
               ))}

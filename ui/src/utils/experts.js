@@ -14,13 +14,13 @@ export const CATEGORY_OF = {
 };
 
 export const DESCRIPTIONS = {
-  lynch: "Growth investor. Invest in what you know, hunting tenbaggers.",
-  buffett: "Value investor. Decades of Berkshire Hathaway shareholder letters.",
-  munger: "Mental models and multidisciplinary thinking. Buffett's partner.",
-  graham: "Father of value investing. Margin of safety above all.",
-  soros: "Reflexivity and global macro speculation.",
-  wyckoff: "Tape reading and the Wyckoff market cycle method.",
-  livermore: "Momentum trading pioneer of Reminiscences of a Stock Operator.",
+  lynch: "Earnings growth and everyday businesses",
+  buffett: "Competitive advantages and intrinsic value",
+  munger: "Mental models and decision-making biases",
+  graham: "Balance sheets and margins of safety",
+  soros: "Reflexivity and market cycles",
+  wyckoff: "Price, volume and accumulation",
+  livermore: "Momentum, timing and trading discipline",
 };
 
 // Display names as the backend roster reports them (persona_backend catalog).
@@ -45,8 +45,6 @@ export const AVATAR_HUES = {
   livermore: 22,
 };
 
-export const TRAY_KEY = "lynch-expert-tray";
-
 export const categoryOf = (id) => CATEGORY_OF[id] ?? null;
 
 export function initialsOf(name) {
@@ -54,8 +52,6 @@ export function initialsOf(name) {
   return ((parts[0]?.[0] || "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-// One card model per roster row, in roster order. Unavailable investors stay
-// visible but are neither openable (1:1 chat) nor selectable (group chat tray).
 export function buildCards(roster) {
   return (roster || []).map((row) => {
     const category = categoryOf(row.id);
@@ -65,10 +61,8 @@ export function buildCards(roster) {
       name: row.name,
       available: selectable,
       category,
-      chip: category,
       description: DESCRIPTIONS[row.id] ?? "",
       selectable,
-      openable: selectable,
     };
   });
 }
@@ -76,46 +70,4 @@ export function buildCards(roster) {
 export function filterByCategory(cards, category) {
   if (!category || category === "All") return cards;
   return cards.filter((card) => card.category === category);
-}
-
-// Tray toggle: add when absent, remove when present. Order is insertion
-// order, so the last entry is the most recently added investor.
-export function toggleTray(tray, id) {
-  return tray.includes(id) ? tray.filter((t) => t !== id) : [...tray, id];
-}
-
-// Group chat needs at least one investor; a single pick runs solo (the lone
-// investor answers, then takes a second look at their own answer).
-export const groupChatEnabled = (tray) => Array.isArray(tray) && tray.length >= 1;
-
-export const groupChatPath = (tray) => `/group-chat?personas=${(tray || []).join(",")}`;
-
-// Sidebar Experts section: one row per roster entry, in roster order.
-// Unavailable investors stay visible but are not clickable.
-export function sidebarExperts(roster) {
-  return (roster || []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    available: row.available === true,
-    clickable: row.available === true,
-  }));
-}
-
-// Tray persistence: localStorage holds the JSON string these produce/consume.
-export function readTray(raw) {
-  try {
-    const ids = JSON.parse(raw);
-    if (!Array.isArray(ids)) return [];
-    return [...new Set(ids.filter((id) => typeof id === "string" && /^[a-z][a-z0-9_-]*$/.test(id)))];
-  } catch {
-    return [];
-  }
-}
-
-export const writeTray = (tray) => JSON.stringify(tray || []);
-
-// Once the roster is known, drop tray ids that are unknown or unavailable.
-export function pruneTray(tray, roster) {
-  const ok = new Set((roster || []).filter((r) => r.available).map((r) => r.id));
-  return (tray || []).filter((id) => ok.has(id));
 }

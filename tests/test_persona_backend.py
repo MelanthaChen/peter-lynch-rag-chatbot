@@ -43,14 +43,28 @@ class Contracts(unittest.TestCase):
         self.meta["persona"]="graham";self.write_meta()
         with self.assertRaises(p.PersonaError): p.metadata("buffett")
 
-    def test_omission_preserves_lynch_while_blank_unknown_and_traversal_refused(self):
+    def test_explicit_lynch_while_blank_unknown_and_traversal_refused(self):
         with patch.object(chat_backend, "BACKEND", "local"), patch.object(chat_backend,"_ask_local",return_value={"answer":"legacy"}) as lynch:
-            self.assertEqual(server.chat(server.QuestionRequest(question="hello")),{"answer":"legacy"})
+            self.assertEqual(server.chat(server.QuestionRequest(question="hello", persona="lynch")),{"answer":"legacy"})
             for bad in ("", " ", "../lynch","unknown"):
                 with self.assertRaises(HTTPException) as err:
                     server.chat(server.QuestionRequest(question="Q",persona=bad))
                 self.assertEqual(err.exception.status_code,422)
             lynch.assert_called_once()
+
+    def test_followup_uses_search_query_for_sources_and_history_for_response(self):
+        history = [{"role":"user","content":"What do copper gauges indicate?"}]
+        with patch.object(p,"candidates",return_value=[self.doc]) as retrieve, \
+             patch.object(p,"generate",return_value=("Copper gauges [1].", "groq")) as generate:
+            reply = chat_backend.ask("How about it?", history, persona="buffett", search_query="copper gauges")
+        retrieve.assert_called_once_with("buffett", "copper gauges")
+        self.assertIn("What do copper gauges indicate?", generate.call_args.args[1])
+        self.assertIn("How about it?", generate.call_args.args[1])
+        self.assertEqual(reply["sources"][0]["persona"], "buffett")
+
+    def test_citation_checks_on_chinese_sentences(self):
+        self.assertTrue(p.valid_citations("看温度（temperature）[1]。", [self.doc]))
+        self.assertFalse(p.valid_citations("看温度（temperature）[1]。没有引用。", [self.doc]))
 
     def test_valid_missing_data_is_503_not_lynch(self):
         with self.assertRaises(HTTPException) as err:

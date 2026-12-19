@@ -1,12 +1,4 @@
-// Pure helpers for the Group Chat view (kept separate from GroupChatPage so
-// they can be unit-tested with node --test, like utils/personaChat.js).
-// The data still comes from POST /api/panel: a fixed two-round discussion
-// (round 1 independent answers, round 2 each persona responds to the others).
-
-// A group chat runs with a single participant too: the backend's solo
-// fallback gives the lone investor a second-look round instead of a
-// discussion round.
-export const GROUP_MIN = 1;
+export const GROUP_MIN = 2;
 export const GROUP_MAX = 7;
 
 export function togglePersona(selected, id) {
@@ -17,34 +9,12 @@ export function togglePersona(selected, id) {
 
 export function selectionError(selected, roster) {
   const available = new Set(roster.filter((r) => r.available).map((r) => r.id));
-  const usable = selected.filter((id) => available.has(id));
-  if (usable.length < GROUP_MIN)
-    return `Pick at least ${GROUP_MIN} available investor for the group chat.`;
+  if (new Set(selected).size < GROUP_MIN)
+    return `Pick at least ${GROUP_MIN} available investors for the group chat.`;
+  if (selected.length > GROUP_MAX || new Set(selected).size !== selected.length)
+    return `Choose ${GROUP_MIN}–${GROUP_MAX} different investors.`;
+  if (selected.some((id) => !available.has(id))) return "Choose investors who are available.";
   return null;
-}
-
-// Experts-directory handoff: /group-chat?personas=buffett,graham initializes
-// the selection. Only known, available ids survive (deduped, order preserved,
-// capped at GROUP_MAX); returns null when nothing usable was handed over so
-// the caller can fall back to the default selection.
-export function parsePersonasParam(raw, roster) {
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  const available = new Set(roster.filter((r) => r.available).map((r) => r.id));
-  const ids = [];
-  for (const part of raw.split(",")) {
-    const id = part.trim();
-    if (available.has(id) && !ids.includes(id)) ids.push(id);
-    if (ids.length >= GROUP_MAX) break;
-  }
-  return ids.length ? ids : null;
-}
-
-// Default group: Lynch plus the first other available investor, in roster order.
-export function defaultSelection(roster) {
-  const ready = roster.filter((r) => r.available).map((r) => r.id);
-  const first = ready.includes("lynch") ? "lynch" : ready[0];
-  const second = ready.find((id) => id !== first);
-  return [first, second].filter(Boolean);
 }
 
 // The selection in roster order, so participant lists and transcript order
@@ -88,7 +58,7 @@ export const ROUND_TITLES = {
 // The backend marks a turn whose persona had no grounded answer with
 // generator "abstained" (both rounds, via persona_backend). Such a turn is
 // rendered as a muted note, never as an error.
-export const isAbstention = (turn) => turn?.generator === "abstained";
+export const isAbstention = (turn) => ["abstained", "grounded-fallback"].includes(turn?.generator);
 
 // Flat render model for the discussion thread: a divider item per round,
 // then that round's turns in order, each carrying everything a chat-message
