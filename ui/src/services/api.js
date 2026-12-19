@@ -1,6 +1,6 @@
 // Thin wrappers around the FastAPI backend (server.py). Vite proxies /api to localhost:8000.
 
-async function request(path, options = {}) {
+async function request(path, options = {}, stream = false) {
   const res = await fetch(path, {
     headers: { "Content-Type": "application/json" },
     ...options,
@@ -23,7 +23,7 @@ async function request(path, options = {}) {
     err.status = res.status;
     throw err;
   }
-  return res.json();
+  return stream ? res : res.json();
 }
 
 const post = (path, body) => request(path, { method: "POST", body: JSON.stringify(body) });
@@ -38,3 +38,31 @@ export const fetchGlossary = () => request("/api/stocks/glossary");
 export const fetchDashboard = (tickers, refresh = false) => post("/api/stocks/dashboard", { tickers, refresh });
 export const runClustering = (params) => post("/api/stocks/clusters", params);
 export const fetchLynchAnalysis = (symbol) => post("/api/stock/lynch-analysis", { symbol });
+
+export async function streamPanel(personas, question, history, previous, onEvent) {
+  const res = await request("/api/panel/stream", {
+    method: "POST", body: JSON.stringify({ personas, question, history, previous }),
+  }, true).catch((error) => {
+    if (error.status === 404) throw new Error("Restart the API server to load moderated discussions, then try again.");
+    throw error;
+  });
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += value || "";
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === "done") return event.result;
+        onEvent(event);
+      }
+      if (done) throw new Error("The discussion was interrupted. Try again.");
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}

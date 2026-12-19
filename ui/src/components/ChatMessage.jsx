@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, User, BookOpen, Database } from "lucide-react";
+import { ChevronDown, User, BookOpen, Database, CornerDownRight } from "lucide-react";
 import Logo from "./Logo";
 import Avatar from "./Avatar";
+import { PERSONA_NAMES } from "../utils/experts";
 import { sourceLink } from "../utils/personaChat";
 import { formatValue } from "../utils/format";
 
@@ -140,8 +141,11 @@ export default function ChatMessage({ message, speaker }) {
     <div className="flex gap-3 animate-fade-in">
       {speaker ? <Avatar id={speaker.persona} name={speaker.name} size={34} /> : <Logo size={32} />}
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {speaker && <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
+        {speaker && <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
           {speaker.name}
+          {speaker.replyTo && <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-500 dark:text-slate-400">
+            <CornerDownRight size={13} /> Replying to {PERSONA_NAMES[speaker.replyTo] || speaker.replyTo}
+          </span>}
           {message.generator === "extractive" && <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Source excerpt</span>}
         </div>}
         <div

@@ -59,7 +59,7 @@ test("turns group by round in order for the discussion thread", () => {
   assert.deepEqual(groups.map((g) => g.round), [1, 2]);
   assert.deepEqual(groups[0].turns.map((t) => t.persona), ["a", "b"]);
   assert.deepEqual(groups[1].turns.map((t) => t.persona), ["a", "b"]);
-  assert.equal(ROUND_TITLES[2], "Round 2 — The discussion");
+  assert.equal(ROUND_TITLES[2], "Round 2 — Challenges");
 });
 
 test("an abstention is exactly a turn the backend marked generator=abstained", () => {
@@ -94,7 +94,7 @@ test("thread items flatten a mocked discussion in order with dividers", () => {
   const items = threadItems(readGroupResult(DISCUSSION));
   assert.deepEqual(items.map((i) => i.kind), ["round", "turn", "turn", "round", "turn", "turn"]);
   assert.deepEqual(items.filter((i) => i.kind === "round").map((i) => i.title),
-    ["Round 1 — Independent answers", "Round 2 — The discussion"]);
+    ["Round 1 — Independent answers", "Round 2 — Challenges"]);
   const turns = items.filter((i) => i.kind === "turn");
   assert.deepEqual(turns.map((t) => t.persona), ["lynch", "buffett", "lynch", "buffett"]);
   assert.deepEqual(turns.map((t) => t.name),
@@ -149,4 +149,55 @@ test("saved excerpt-only replies cannot hide the supported opening or contaminat
   result.turns[3] = { ...result.turns[3], generator: "groq", answer: "Lynch, earnings depend on margins." };
   assert.equal(discussionView(result).replies.length, 1);
   assert.deepEqual(discussionView(result).silent, []);
+});
+
+test("five-round transcript retains reply labels, excludes excerpts and carries only the latest positions", async () => {
+  const { discussionView, continuationFor, continuePrompt } = await import("../src/utils/groupChat.js");
+  const result = { ...DISCUSSION, summary: { unresolved: "What changes the margin?" }, turns: [
+    ...DISCUSSION.turns,
+    { persona: "buffett", name: "Warren Buffett", round: 3, reply_to: "lynch", answer: "Look at costs.", generator: "groq" },
+    { persona: "lynch", name: "Peter Lynch", round: 4, answer: "Raw text.", generator: "extractive" },
+    { persona: "lynch", name: "Peter Lynch", round: 5, reply_to: "buffett", answer: "Track wages.", generator: "groq" },
+  ] };
+  const { replies } = discussionView(readGroupResult(result));
+  assert.deepEqual(replies.map((t) => t.round), [2, 3, 5]);
+  assert.equal(replies.at(-1).replyTo, "buffett");
+  assert.deepEqual(continuationFor(result).views, [
+    { persona: "lynch", answer: "Track wages." }, { persona: "buffett", answer: "Look at costs." },
+  ]);
+  assert.match(continuePrompt(result), /What changes the margin/);
+  for (const round of [0, 6, 2.5]) assert.throws(() => readGroupResult({ ...result, turns: [{ ...result.turns[0], round }] }));
+});
+
+test("stream reads split unicode and multiple events, and rejects an interrupted response", async () => {
+  const { streamPanel } = await import("../src/services/api.js");
+  const prev = globalThis.fetch;
+  const events = [];
+  const data = new TextEncoder().encode('{"type":"progress","persona":"芒格"}\n{"type":"done","result":{"turns":[]}}\n');
+  try {
+    globalThis.fetch = async (path, options) => {
+      assert.equal(path, "/api/panel/stream");
+      assert.equal(JSON.parse(options.body).previous.topic, "test");
+      return new Response(new ReadableStream({ start(controller) {
+        for (const byte of data) controller.enqueue(Uint8Array.of(byte));
+        controller.close();
+      } }));
+    };
+    const result = await streamPanel(["munger", "lynch"], "继续", [], { topic: "test" }, (e) => events.push(e));
+    assert.deepEqual(result.turns, []);
+    assert.equal(events[0].persona, "芒格");
+    globalThis.fetch = async () => new Response('{"type":"progress"}\n');
+    await assert.rejects(streamPanel([], "q", [], null, () => {}), /interrupted/);
+  } finally { globalThis.fetch = prev; }
+});
+
+test("a stalled continuation preserves earlier views without importing another discussion", async () => {
+  const { previousDiscussion } = await import("../src/utils/groupChat.js");
+  const user = { role: "user", content: "Continue" };
+  const original = { result: DISCUSSION };
+  const stalled = { result: { topic: DISCUSSION.question, turns: [], continued: true } };
+  const unrelated = { result: { question: "Older topic", turns: [{ persona: "soros", round: 1, answer: "Earlier" }] } };
+  const recovered = previousDiscussion([unrelated, user, original, user, stalled]);
+  assert.equal(recovered.topic, DISCUSSION.question);
+  assert.deepEqual(recovered.views.map((t) => t.persona), ["lynch", "buffett"]);
 });

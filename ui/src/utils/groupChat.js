@@ -28,17 +28,22 @@ export function readGroupResult(payload) {
     throw new Error("Group chat response is invalid.");
   for (const t of payload.turns) {
     if (!t || typeof t.persona !== "string" || typeof t.name !== "string"
-        || ![1, 2].includes(t.round) || typeof t.answer !== "string"
+        || !Number.isInteger(t.round) || t.round < 1 || t.round > 5
+        || (t.reply_to != null && (typeof t.reply_to !== "string" || t.reply_to === t.persona)) || typeof t.answer !== "string"
         || (t.sources !== undefined && !Array.isArray(t.sources))
         || (t.generator !== undefined && t.generator !== null && typeof t.generator !== "string"))
       throw new Error("Group chat response is invalid.");
   }
   if (!payload.unavailable.every((id) => typeof id === "string"))
     throw new Error("Group chat response is invalid.");
+  if (payload.summary != null && (typeof payload.summary !== "object" ||
+      Object.entries(payload.summary).some(([field, value]) => field === "highlights"
+        ? !Array.isArray(value) || value.some((item) => typeof item?.name !== "string" || typeof item?.text !== "string")
+        : typeof value !== "string"))) throw new Error("Invalid moderator summary.");
   return payload;
 }
 
-// Turns arrive ordered (all of round 1, then round 2); group them for display.
+// Preserve speaking order within each round.
 export function groupTurns(turns) {
   const rounds = new Map();
   for (const t of turns) {
@@ -52,24 +57,26 @@ export function groupTurns(turns) {
 
 export const ROUND_TITLES = {
   1: "Round 1 — Independent answers",
-  2: "Round 2 — The discussion",
+  2: "Round 2 — Challenges",
+  3: "Round 3 — Responses",
+  4: "Round 4 — Open questions",
+  5: "Round 5 — Final responses",
 };
 
 // The backend marks a turn whose persona had no grounded answer with
-// generator "abstained" (both rounds, via persona_backend). Such a turn is
-// rendered as a muted note, never as an error.
+// generator "abstained" or "grounded-fallback". Neither is a peer argument.
 export const isAbstention = (turn) => ["abstained", "grounded-fallback"].includes(turn?.generator);
 
 // Older saved chats may contain "Compare ... with this passage" in round
 // two. A source can support an opening, but it isn't a reply to a peer.
 export const isContribution = (turn) =>
-  !isAbstention(turn) && !(turn.round === 2 && turn.generator === "extractive") && !!turn.answer.trim();
+  !isAbstention(turn) && !(turn.round > 1 && turn.generator === "extractive") && !!turn.answer.trim();
 
 export function discussionView(result) {
   const messages = threadItems(result).filter((item) => item.kind === "turn");
   const firstRound = messages.filter((turn) => turn.round === 1);
   const openings = firstRound.filter(isContribution);
-  const replies = messages.filter((turn) => turn.round === 2 && isContribution(turn));
+  const replies = messages.filter((turn) => turn.round > 1 && isContribution(turn));
   const present = new Set([...openings, ...replies].map((turn) => turn.persona));
   const silent = firstRound.filter((turn) => !present.has(turn.persona)).map((turn) => turn.name);
   return { openings, replies, silent };
@@ -91,6 +98,7 @@ export function threadItems(result) {
         persona: turn.persona,
         name: turn.name,
         round,
+        replyTo: turn.reply_to,
         answer: turn.answer,
         sources: turn.sources || [],
         generator: turn.generator ?? null,
@@ -100,4 +108,40 @@ export function threadItems(result) {
     }
   }
   return items;
+}
+
+// Only conversation text travels back to the panel. Sources stay attached
+// to the original speaker in the original transcript.
+export function continuationFor(result) {
+  const views = new Map();
+  for (const turn of result.turns.filter(isContribution)) {
+    views.set(turn.persona, { persona: turn.persona, answer: turn.answer.slice(0, 800) });
+  }
+  const topic = result.topic || result.question;
+  return topic && views.size ? { topic, views: [...views.values()] } : null;
+}
+
+// Walk only the current exchange. A continuation that stalled before a new
+// turn was produced must not orphan the original discussion.
+export function previousDiscussion(messages) {
+  const turns = [];
+  let topic;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const result = messages[i].result;
+    if (!result) continue;
+    const current = result.topic || result.question;
+    if (topic && current !== topic) break;
+    topic = current;
+    turns.unshift(...result.turns);
+    if (!result.continued) break;
+  }
+  return continuationFor({ topic, turns });
+}
+
+export function continuePrompt(result) {
+  const issue = result.summary?.unresolved || result.summary?.research;
+  return /[\u3400-\u9fff]/.test(result.topic || result.question)
+    ? (issue ? `继续讨论这个问题，提出新的理由或反例。${issue}` : "继续讨论，检验一个尚未讨论的假设，不要重复之前的观点。")
+    : (issue ? `Continue the discussion. Address this open point with a new argument or counterexample. ${issue}`
+      : "Continue the discussion. Examine an assumption you have not yet challenged and avoid repeating earlier points.");
 }

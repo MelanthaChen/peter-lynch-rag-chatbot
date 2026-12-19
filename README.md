@@ -15,9 +15,23 @@ on the same decision. All expert replies are AI simulations.
 Inside chat, use **Ask Expert** below **New chat** to pick one investor or
 choose **Group Chat** for 2–7 investors. The existing `/group-chat` and
 `/panel` links still open the group picker. Send a question or an instruction such as “Debate when a low P/E might
-signal a value trap.” Each investor answers independently, then responds to
-the others using evidence from their own collection. Follow-ups start another
-two rounds with recent conversation context.
+signal a value trap.” Each investor opens independently. Up to three speakers
+per later round question specific claims and respond to objections using
+their own collections. Opening views are collapsible. Replies arrive as
+they finish and show whom each speaker is addressing.
+
+The moderator normally closes after three rounds. It can finish earlier for
+agreement, explained differences, repetition or insufficient evidence, and
+extend to five rounds for a specific unresolved objection. The summary
+distinguishes agreement, disagreement, revisions, open questions and further
+research when supported. If the moderator is unavailable, the app shows
+speaker highlights and applies local stopping rules. An excerpt alone cannot
+count as a response.
+
+**Continue discussion** carries forward the latest views and open issue.
+**Ask a follow-up** lets you narrow the topic or address a speaker directly,
+for example “Munger, challenge Lynch on valuation.” Neither repeats the
+opening round.
 
 The **Ratio Dashboard** compares valuation, earnings and debt across your
 watchlist. **Long / Short** uses K-means to group stocks by value and quality.
@@ -34,7 +48,7 @@ source venv/bin/activate
 python -m pip install -r requirements.txt
 # Optional. Set this to the directory containing buffett/index/, graham/index/, etc.
 # export PERSONA_INDEX_ROOT=/private/path/to/index-release-1
-python -m uvicorn server:app --port 8000
+python -m uvicorn server:app --port 8000 --reload
 ```
 
 In a second terminal, start the React UI and open [localhost:5173](http://localhost:5173).
@@ -83,7 +97,11 @@ their own OpenMP runtimes. It does not limit the number of investors.
   investor or using `neutral` opens general chat. Unknown IDs are rejected.
 - `POST /api/panel` takes `question` and a `personas` array. At least two
   distinct available investors are needed for discussion. The response
-  contains ordered `turns` and a list of `unavailable` investors.
+  contains ordered `turns`, `unavailable`, `summary` and `stop_reason`.
+  The UI uses `POST /api/panel/stream` with the same fields and reads
+  newline-delimited JSON events (`progress`, `turn`, `done`). Optional
+  `previous` contains the original `topic` and the latest `views` (one
+  `persona` and `answer` per investor). These are context only.
 - Both endpoints accept up to 4,000 characters per question and use up to
   eight recent `history` messages with `role` and `content`. Group chat can
   take longer as each investor retrieves sources for each round.
@@ -136,4 +154,4 @@ the team repo `m-jayashreee/peter-lynch-chatbot-final-project` (branch
   and price-to-book from each ticker's `key_stats` to fill gaps in Yahoo's
   `financial_data` module.
 - **Investor Roundtable** extends that research project with neutral chat,
-  isolated investor collections and a two-round group discussion.
+  isolated investor collections and moderated multi-round discussions.

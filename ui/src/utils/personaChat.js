@@ -29,9 +29,12 @@ export function chatTarget(params, active) {
 }
 
 function groupSummary(result) {
-  const turns = result.turns.filter(isContribution);
-  const budget = Math.max(40, Math.floor(1450 / Math.max(1, turns.length)) - 24);
-  return turns.map((t) => `${t.name} (R${t.round}): ${t.answer.slice(0, budget)}`).join("\n");
+  const all = result.turns.filter(isContribution);
+  // Reserve room for both ends of a long discussion and the unresolved issue.
+  const turns = all.length > 14 ? [...all.slice(0, 7), ...all.slice(-7)] : all;
+  const focus = result.summary?.unresolved ? "Open issue: " + result.summary.unresolved.slice(0, 200) + "\n" : "";
+  const budget = Math.max(40, Math.floor((1450 - focus.length) / Math.max(1, turns.length)) - 24);
+  return focus + turns.map((t) => `${t.name} (R${t.round}): ${t.answer.slice(0, budget)}`).join("\n");
 }
 
 export function historyFor(chat, id) {

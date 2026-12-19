@@ -5,11 +5,13 @@ Run with:  uvicorn server:app --reload --port 8000
 """
 from contextlib import asynccontextmanager
 import os
+import json
 import sys
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 
@@ -190,23 +192,53 @@ def personas():
     return catalog()
 
 
+class PriorView(BaseModel):
+    persona: str
+    answer: str = Field(min_length=1, max_length=800)
+
+
+class PreviousDiscussion(BaseModel):
+    topic: str = Field(min_length=1, max_length=4000)
+    views: list[PriorView] = Field(min_length=1, max_length=7)
+
+
 class PanelRequest(ChatRequest):
     personas: list[str]
+    previous: PreviousDiscussion | None = None
+
+    def options(self):
+        options = {"history": self.recent_history()}
+        if self.previous:
+            options["previous"] = self.previous.model_dump()
+        return options
 
 
 @app.post("/api/panel")
 def panel(req: PanelRequest):
-    """Two-round multi-persona panel (see panel.py). Round 1: each selected,
-    available investor answers independently from their own corpus. Round 2:
-    each responds to the others' round-1 answers with a fresh retrieval.
-    Investors without a local index are reported in "unavailable", never
-    silently replaced."""
+    """Return a completed moderated panel, including its stopping reason."""
     import panel as panel_module
-
     try:
-        return panel_module.run_panel(req.personas, req.question, history=req.recent_history())
+        return panel_module.run_panel(req.personas, req.question, **req.options())
     except ValueError as e:
         raise HTTPException(422, str(e))
+
+
+@app.post("/api/panel/stream")
+def stream_panel(req: PanelRequest):
+    """Stream one JSON line per progress update, turn and final result."""
+    import panel as panel_module
+    options = req.options()
+    try:
+        panel_module.validate_panel(req.personas, req.question, options.get("previous"))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+    def lines():
+        for event in panel_module.panel_events(req.personas, req.question, **options):
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/chat")

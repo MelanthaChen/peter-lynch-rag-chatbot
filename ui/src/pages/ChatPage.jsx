@@ -12,7 +12,7 @@ import { useChats } from "../context/ChatContext";
 import useExperts from "../hooks/useExperts";
 import { DESCRIPTIONS, PERSONA_NAMES } from "../utils/experts";
 import { GROUP, NEUTRAL, chatTarget } from "../utils/personaChat";
-import { selectionError } from "../utils/groupChat";
+import { selectionError, continuePrompt } from "../utils/groupChat";
 
 const STARTERS = {
   neutral: [
@@ -49,7 +49,7 @@ function Welcome({ persona, members, onSample, disabled }) {
       </h1>
       <p className="mt-3 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
         {neutral ? "Ask about investing, company fundamentals or market trends."
-          : group ? "Ask the experts to compare approaches, challenge an assumption or discuss a decision."
+          : group ? "Experts open independently, challenge each other and respond. A moderator sums up the discussion in up to five rounds."
           : DESCRIPTIONS[persona]}
       </p>
       {group && <p className="mt-2 text-sm font-medium text-emerald-800 dark:text-emerald-300">{members.map((m) => m.name).join(" · ")}</p>}
@@ -76,7 +76,10 @@ export default function ChatPage() {
   const { persona, participants } = target;
   const neutral = persona === NEUTRAL;
   const group = persona === GROUP;
-  const loading = pending.has(active?.id);
+  const live = pending.get(active?.id);
+  const loading = !!live;
+  const progress = live?.progress;
+  const [followUp, setFollowUp] = useState(false);
   const messages = active?.messages || [];
   const ids = neutral ? [] : group ? participants : [persona];
   const members = roster.filter((r) => ids.includes(r.id));
@@ -99,6 +102,7 @@ export default function ChatPage() {
     setInput((location.state?.draft ?? params.get("q") ?? "").slice(0, 4000));
     setPicker(false);
     setDrawer(false);
+    setFollowUp(false);
   }, [location.key, location.state, params]);
 
   useLayoutEffect(() => {
@@ -130,7 +134,9 @@ export default function ChatPage() {
   function submit(text) {
     const question = text.trim();
     if (loading || problem || !question) return;
-    const id = send(active, target, question);
+    const directed = /\b(challenge|rebut|respond to|continue|follow up)\b|质疑|反驳|回应|继续讨论/i.test(question);
+    const id = send(active, target, question, { resume: group && (followUp || directed) });
+    setFollowUp(false);
     if (!id) return;
     setInput("");
     if (!active) setParams({ chat: id }, { replace: true });
@@ -168,6 +174,11 @@ export default function ChatPage() {
                 {messages.map((m, i) => (
                   <div key={`${active.id}:${i}`} ref={i === messages.length - 1 ? lastMessage : undefined} className="scroll-mt-5">
                     {m.result ? <Discussion result={m.result} retryError={m.retryError}
+                      onContinue={i === messages.length - 1 && !problem && !loading ? () => {
+                        setFollowUp(false);
+                        send(active, target, continuePrompt(m.result), { resume: true });
+                      } : null}
+                      onFollowUp={() => { setFollowUp(true); textarea.current.focus(); }}
                       retrying={loading} onRetry={i === messages.length - 1 && messages[i - 1]?.role === "user" && !problem
                         ? () => send(active, target, messages[i - 1].content, { retry: true }) : null} /> : <ChatMessage message={m}
                       speaker={!neutral && !group && !m.error ? { persona, name: title } : null} />}
@@ -175,9 +186,13 @@ export default function ChatPage() {
                       onClick={() => { setInput(messages[i - 1].content); textarea.current.focus(); }}>Edit and retry</button>}
                   </div>
                 ))}
+                {group && live?.turns.length > 0 && !live.retry && <Discussion result={live} streaming />}
                 {loading && <div role="status" className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                   <Loader2 size={17} className="animate-spin text-emerald-600" />
-                  {group ? `Gathering answers and replies from ${members.length} experts…` : neutral ? "Thinking…" : `Searching ${title}’s sources…`}
+                  {group ? !progress ? "Preparing discussion…" : progress.persona === "moderator"
+                    ? "Moderator is reviewing the discussion…"
+                    : `Round ${progress.round} · ${PERSONA_NAMES[progress.persona]} is reviewing sources…`
+                    : neutral ? "Thinking…" : `Searching ${title}’s sources…`}
                 </div>}
               </div>
             )}
@@ -186,6 +201,10 @@ export default function ChatPage() {
             {problem && <div role="status" className="mx-auto mb-3 max-w-3xl text-sm text-amber-700 dark:text-amber-400">
               {problem} {status !== "loading" && <button className="underline" onClick={status === "error" ? directory.retry : choose}>
                 {status === "error" ? "Retry" : "Choose experts"}</button>}
+            </div>}
+            {group && followUp && <div className="mx-auto mb-2 flex max-w-3xl items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">
+              Following up on the last discussion
+              <button onClick={() => setFollowUp(false)} className="underline">Cancel</button>
             </div>}
             <form onSubmit={(e) => { e.preventDefault(); submit(input); }}
               className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2.5 shadow-sm focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900">
@@ -197,7 +216,7 @@ export default function ChatPage() {
                     submit(input);
                   }
                 }}
-                placeholder={group ? "Ask or instruct the group…" : neutral ? "Ask an investing question…" : `Ask ${title}…`}
+                placeholder={group ? (followUp ? "Ask about a specific point or name an expert…" : "Ask or instruct the group…") : neutral ? "Ask an investing question…" : `Ask ${title}…`}
                 className="max-h-[min(25dvh,160px)] min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 outline-none focus-visible:outline-none sm:text-[15px]" />
               <button type="submit" aria-label="Send" disabled={!!problem || loading || !input.trim()}
                 className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-40">

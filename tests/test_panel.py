@@ -92,8 +92,8 @@ class Orchestration(unittest.TestCase):
 
     def test_all_seven_can_participate(self):
         out, fake = self.run_fake(list(panel.NAMES), available=panel.NAMES)
-        self.assertEqual(len(out["turns"]), 14)
-        self.assertEqual(len(fake.r2_requests), 7)
+        self.assertEqual([t["persona"] for t in out["turns"] if t["round"] == 1], list(panel.NAMES))
+        self.assertEqual(len(fake.r2_requests), panel.moderator.MAX_SPEAKERS)
 
     def test_no_available_panelists_returns_empty_transcript(self):
         out, _ = self.run_fake(["soros", "munger"], available=set())
@@ -284,6 +284,7 @@ class GroupRouting(unittest.TestCase):
         reply = {"answer": "Munger, I judge business quality by earnings.", "generator": "groq"}
         with patch.object(p, "catalog", return_value=self.roster), \
              patch.object(p, "remote_enabled", return_value=False), \
+             patch.object(panel.moderator, "review", return_value={"decision": "explained"}), \
              patch.object(chat_backend, "ask", side_effect=[lynch, miss, munger, reply]) as ask:
             response = panel.run_panel(["lynch", "munger"], "Discuss when to buy a stock and how to manage risk.")
         self.assertEqual([t["persona"] for t in response["turns"]], ["lynch", "munger", "munger", "lynch"])
